@@ -40,6 +40,7 @@ import board
 import minder
 import pg
 import roles
+import secrets_hidden
 import store
 import transcript
 
@@ -141,6 +142,10 @@ def stands(before: str, new: str, calls: list[dict[str, Any]], off: list[str] | 
     return [c | {"proof": said[n]["proof"]} for n, c in enumerate(calls, 1) if said.get(n, {}).get("stands")]
 
 
+class NoAnswer(board.BoardError):
+    """The model behind the checker gave no answer: no login, a usage limit, or no reply in time."""
+
+
 def answer(model: str, text: str, fields: dict[str, Any]) -> list[dict[str, Any]]:
     """The list a model answers with. Its process is no seat's: the team's hooks leave it alone."""
     one = {"type": "object", "properties": fields, "required": list(fields)}
@@ -154,14 +159,16 @@ def answer(model: str, text: str, fields: dict[str, Any]) -> list[dict[str, Any]
     try:
         r = subprocess.run(argv, input=text, capture_output=True, text=True, env=env, check=False, timeout=HUNG)
     except subprocess.TimeoutExpired:
-        raise board.BoardError(f"the checker got no answer in {HUNG} s")
+        raise NoAnswer(f"none in {HUNG} s")
+    got: Any = None
     try:
         got = json.loads(r.stdout)
         if isinstance(got, list):  # a user's verbose setting prints every message, the answer last
             got = got[-1]
         return got["structured_output"]["mistakes"]
     except (ValueError, LookupError, TypeError):
-        raise board.BoardError(f"the checker got no answer: {(r.stderr or r.stdout).strip()[-400:]}")
+        why = got.get("result") if isinstance(got, dict) else None  # Claude's own words, such as a usage limit
+        raise NoAnswer(str(why or r.stderr or r.stdout).strip()[-400:])
 
 
 def shows(quote: str, new: str) -> bool:
@@ -222,12 +229,26 @@ def check(run: Path, seat: str, session: str, path: Path) -> None:
 
 def save(run: Path, seat: str, session: str, end: int, about: str | None, got: list[dict[str, str]]) -> None:
     """Record that a session is checked to byte `end`, with the mistakes found."""
+    (run / "locks" / "checker-down").unlink(missing_ok=True)  # an answer came: the next outage is told again
     text = f"checked: {board.plural(len(got), 'mistake')}"
     new = [board.event("checker", "check", board.NO_TICKET, for_seat=seat, session=session, to=end, text=text)]
     for m in got:
         text = " ".join(f"{m['kind']}: {m['what']}".split())
         new.append(board.event("checker", "mistake", board.NO_TICKET, for_seat=seat, about=about, text=text, **m))
     board.change(run, lambda _: new)
+
+
+def down(run: Path, why: str) -> None:
+    """Tell the orchestrator the checker gets no answer, once until one comes: `save` clears locks/checker-down.
+    Any seat's check may be the first to fail, the orchestrator's own too."""
+    told = run / "locks" / "checker-down"
+    try:
+        told.touch(exist_ok=False)
+    except OSError:
+        return
+    text = secrets_hidden.hide(f"the mistake checker gets no answer, so no seat's mistakes are called out: {why}")
+    if not minder.send(run, "orchestrator", text):
+        told.unlink(missing_ok=True)  # the next check that fails sends it
 
 
 def try_on(path: Path) -> None:
@@ -256,7 +277,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry:
             try_on(args.transcript)
         elif args.run and args.seat:
-            check(Path(args.run).resolve(), args.seat, args.session, args.transcript)
+            run = Path(args.run).resolve()
+            try:
+                check(run, args.seat, args.session, args.transcript)
+            except NoAnswer as e:
+                down(run, str(e))
+                raise
         else:
             p.error("--run and --seat, or --try")
     except (board.BoardError, pg.PgError, OSError) as e:

@@ -19,7 +19,8 @@ below are the same.
 
 The plugin's team hook refuses other headless agent CLIs in a team run; this script is the way
 through for this one review. RUN_DIR defaults to env TEAM_RUN and SEAT to env TEAM_SEAT.
-A review is recorded only when the reviewer exits 0, so a failed one can be run again.
+A review is recorded only when the reviewer exits 0, so a failed one can be run again; a failed one
+leaves a `local review failed` note on the ticket and tells the orchestrator.
 Exit 0 reviewed, 1 refused (already reviewed), 2 bad input, else the reviewer's own exit code.
 """
 
@@ -33,6 +34,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import board
+import minder
+import secrets_hidden
 
 MODEL = "sonnet"
 TOOLS = "Read,Grep,Glob"  # the only tools it has: no shell, edit, web, agent or MCP tool
@@ -58,6 +61,21 @@ def review_command(run: Path, seat: str) -> str | None:
         if isinstance(command, str) and command.strip():
             return command
     return None
+
+
+def failed(run: Path, seat: str, tid: str, code: int, said: str) -> None:
+    """A failed reviewer (a usage limit, no login) as a note on the ticket, with no `review` flag so
+    it can run again, and a message to the orchestrator, so it rules once for the run."""
+    last = next((line.strip() for line in reversed(said.splitlines()) if line.strip()), "no message")
+    text = secrets_hidden.hide(f"local review failed: the reviewer exited {code}: {last}")
+    try:
+        text = board.one_line(board.CONTROL.sub(" ", text)[:300], "note")
+        board.change(run, lambda _: [board.event(seat, "note", tid, text=text)])
+    except board.BoardError as e:
+        print(f"review: the failure was not recorded: {e}", file=sys.stderr)
+        return
+    if seat != "orchestrator":
+        minder.send(run, "orchestrator", f"{seat}: {tid} {text}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -109,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if command:
             r = subprocess.run(
-                command, shell=True, stdin=subprocess.DEVNULL, cwd=wt, check=False
+                command, shell=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, text=True, cwd=wt, check=False,
             )
         else:
             r = subprocess.run(
@@ -117,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
                 [str(Path(__file__).resolve().parents[1] / "bin" / "proxied"), "claude", "-p",
                  "--model", MODEL, "--tools", TOOLS, "--strict-mcp-config", "--restricted"],
                 input=PROMPT + diff,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
                 text=True,
                 cwd=wt,
                 env={k: v for k, v in os.environ.items() if k not in ("TEAM_RUN", "TEAM_SEAT")},
@@ -125,12 +146,15 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as e:
         print(f"review: the reviewer did not start ({e}); nothing recorded", file=sys.stderr)
         return 2
+    # one stream, as Claude says why it stopped on stdout and other CLIs on stderr
+    print(r.stdout or "", end="", flush=True)
     if r.returncode != 0:
         print(
             f"review: the reviewer exited {r.returncode}; nothing recorded, so run it again"
             + ("" if command else " (built-in review needs Claude Code 2.1.248 or later for --restricted)"),
             file=sys.stderr,
         )
+        failed(run, seat, t["id"], r.returncode, r.stdout or "")
         return r.returncode
     try:
         board.change(

@@ -61,3 +61,61 @@ def test_the_reviewer_runs_outside_the_teams_hooks(tmp_path, monkeypatch):
     assert argv[argv.index("--tools") + 1] == "Read,Grep,Glob"  # no Bash, Edit, WebFetch or Agent
     assert "--strict-mcp-config" in argv
     assert "--restricted" in argv
+
+
+def failing_reviewer(tmp_path, monkeypatch, said: str) -> tuple[Path, list[tuple[str, str]]]:
+    """A run with T1 whose reviewer exits 1 saying `said` where a signed-out `claude -p` does, on
+    stdout after a line on stderr, and the orchestrator's messages."""
+    run, bindir = tmp_path / "run", tmp_path / "bin"
+    run.mkdir(parents=True)
+    bindir.mkdir()
+    shutil.copy(FIXTURE, run / "agents.json")
+    fake = bindir / "claude"
+    fake.write_text(f"#!/bin/sh\ncat >/dev/null\necho 'proxied: your own login' >&2\necho \"{said}\"\nexit 1\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("PATH", f"{bindir}:{__import__('os').environ['PATH']}")
+    monkeypatch.setenv("BOARD_LIVE", "0")
+    monkeypatch.setattr(board, "workdir", lambda t: str(tmp_path))
+    monkeypatch.setattr(board, "git", lambda path, *a: "+x = 1\n")
+    told: list[tuple[str, str]] = []
+    monkeypatch.delenv("TEAM_SEAT", raising=False)  # `--seat` alone names the seat
+    monkeypatch.setattr(review.minder, "send", lambda run, to, text: told.append((to, text)) or True)
+    assert board.main(["--run", str(run), "--seat", "orchestrator", "add", "fix the page"]) == 0
+    return run, told
+
+
+def notes(run: Path) -> list[dict]:
+    return [e for e in board.read_events(run)[0] if e["op"] == "note" and e["id"] == "T1"]
+
+
+def test_a_failed_reviewer_leaves_a_note_and_can_run_again(tmp_path, monkeypatch, capsys):
+    run, told = failing_reviewer(tmp_path, monkeypatch, "You've hit your weekly limit")
+    assert review.main(["--run", str(run), "--seat", "agent1", "T1"]) == 1
+    [note] = notes(run)
+    assert note["text"] == "local review failed: the reviewer exited 1: You've hit your weekly limit"
+    assert not note.get("review")
+    assert told == [("orchestrator", f"agent1: T1 {note['text']}")]
+    assert "weekly limit" in capsys.readouterr().out  # the seat still sees it
+    assert review.main(["--run", str(run), "--seat", "agent1", "T1"]) == 1
+    assert "already" not in capsys.readouterr().err and len(notes(run)) == 2
+
+
+def test_the_orchestrators_own_failed_review_is_not_sent_to_it(tmp_path, monkeypatch):
+    run, told = failing_reviewer(tmp_path, monkeypatch, "You've hit your weekly limit")
+    assert review.main(["--run", str(run), "--seat", "orchestrator", "T1"]) == 1
+    assert len(notes(run)) == 1 and told == []  # it has the reviewer's words on its own screen
+
+
+def test_a_failed_reviewers_note_hides_a_secret(tmp_path, monkeypatch):
+    run, told = failing_reviewer(tmp_path, monkeypatch, "bad key sk-ant-" + "a1" * 15)
+    assert review.main(["--run", str(run), "--seat", "agent1", "T1"]) == 1
+    [note] = notes(run)
+    assert "[secret hidden]" in note["text"] and "sk-ant-" not in note["text"]
+    assert "sk-ant-" not in told[0][1]
+
+
+def test_a_failed_review_is_recorded_whatever_the_option_order(tmp_path, monkeypatch):
+    for n, argv in enumerate((["--seat", "agent1", "T1"], ["T1", "--seat", "agent1"])):
+        run, told = failing_reviewer(tmp_path / str(n), monkeypatch, "You've hit your weekly limit")
+        assert review.main(["--run", str(run), *argv]) == 1
+        assert [e["by"] for e in notes(run)] == ["agent1"] and len(told) == 1

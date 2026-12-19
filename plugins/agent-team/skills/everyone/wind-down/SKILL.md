@@ -26,15 +26,16 @@ lines go through `team log` only: a raw append to `logbook.md` is refused.
 ## The orchestrator
 
 **"Pick up here": one issue per run, in the project being worked on** (on GitHub, the master-list
-issue). The orchestrator opens it at startup, before the first assignment, with the `start` line
+issue; on Linear, a comment on the issue the run was started from, or, for a project or view, on one
+issue the orchestrator opens in that project for the run). The orchestrator opens it at startup, before the first assignment, with the `start` line
 `team commits` prints at the top: where the repo stood on GitHub and in the run's checkout before any
 seat started (the launcher took that reading). After that the board is the live record, and the
 orchestrator does not edit the issue again until the end (the "Before the end" steps), or until the user
 asks for a handoff or a restart. Each time it writes the issue, it keeps the same text for the saved run:
 `team issue <link>` with the text on stdin. Its text is `board handoff` with no ticket, plus the user's rulings, and it
-replaces the issue's description, except the list of held and planning items the board never had (on
+replaces the issue's description (on Linear it is that one comment, edited, and the issue's description stays as it was), except the list of held and planning items the board never had (on
 GitHub they live only there): that list stays as it is. Each worked tracker issue gets its one handoff comment in the
-same step. Check it: list each worked issue's comments before `team done`. A seat that hands off after it was written is added to it in that same turn.
+same step. Check it: list each worked issue's comments before `team done` (on Linear, `list_comments` on each issue the board's tickets name). A seat that hands off after it was written is added to it in that same turn.
 
 **The teardown list is yours.** Check it before you clear a seat and before you say "done" or "restart".
 

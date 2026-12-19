@@ -92,6 +92,9 @@ moment (plan ready, blocked, PR open, done), never with progress.
   run's own result line.
 - `board ran` records a run of the changed code against a real system or scratch database. `git log`,
   `echo`, `--help` and a mocked test are not real runs.
+- A ticket with no repo work (a research spike told to touch no repo files) has no worktree, and
+  `board ran` refuses it. First run `board note <id> "<line>" --worktree <its scratch folder>`, then
+  `board ran <id> <command>` there.
 - A file the spec tells you to read is read before Stop 1, or listed as unread in the For-approval block.
 
 ## Pages and the screen
