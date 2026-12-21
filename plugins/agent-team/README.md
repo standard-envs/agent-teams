@@ -416,7 +416,7 @@ Each seat's command starts with `bin/proxied`, which reads the file as the seat 
 
 The seat homes are under the run's `scratch/`, which is never saved, and the save finds a Grok seat's sessions there and keeps them at `.grok/agent-host/…`, as anywhere else. When the file names no proxy or the proxy does not list its models within 5 seconds, the seat starts on your own login. Either way its first line says which (`proxied: your CLI API proxy`, or `proxied: your own login: <why>`).
 
-The proxy must list every model the roster names. The shipped rosters run Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5, and a proxy older than a model answers `unknown provider for model <model>`: add the model to its list (or update the proxy) before you start a team on it.
+The proxy must list every model the roster names. A proxy older than a model answers `unknown provider for model <model>`: add the model to its list (or update the proxy) before you start a team on it, and again whenever an update changes the shipped rosters.
 
 ## Lean seats
 
