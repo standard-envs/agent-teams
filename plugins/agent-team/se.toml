@@ -43,7 +43,7 @@ args = ["--add-dir", "{plugin}/hooks/antigravity"]
 # The roster's cursor-agent is Grok's unified build started by its Cursor name, not Cursor's own CLI,
 # so the name alone would install the wrong program. Grok reads the team's skills from
 # ~/.agents/skills and loads the plugin from its home's plugins/, enabled by name (lean.py grok).
-install = 'curl -fsSL https://x.ai/cli/unified/install.sh -o /tmp/i && bash /tmp/i 2.0.21 && rm /tmp/i && mkdir -p "$HOME/.local/bin" && ln -sf "$HOME/.grok/bin/agent-host" "$HOME/.local/bin/cursor-agent"'
+install = 'curl -fsSL https://x.ai/cli/unified/install.sh -o /tmp/i && bash /tmp/i 2.0.25 && rm /tmp/i && mkdir -p "$HOME/.local/bin" && ln -sf "$HOME/.grok/bin/agent-host" "$HOME/.local/bin/cursor-agent"'
 setup = 'mkdir -p "$HOME/.agents/skills" "$HOME/.grok/plugins" && for s in "{plugin}"/skills/*/SKILL.md "{plugin}"/skills/*/*/SKILL.md; do [ -e "$s" ] || continue; ln -sfn "${s%/SKILL.md}" "$HOME/.agents/skills/" || exit 1; done && ln -sfn "{plugin}" "$HOME/.grok/plugins/agent-team" && printf "\n[plugins]\nenabled = [\"agent-team\"]\n" >> "$HOME/.grok/config.toml"'
 
 [team.load.pi]

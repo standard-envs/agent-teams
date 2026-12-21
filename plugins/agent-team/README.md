@@ -416,6 +416,8 @@ Each seat's command starts with `bin/proxied`, which reads the file as the seat 
 
 The seat homes are under the run's `scratch/`, which is never saved, and the save finds a Grok seat's sessions there and keeps them at `.grok/agent-host/…`, as anywhere else. When the file names no proxy or the proxy does not list its models within 5 seconds, the seat starts on your own login. Either way its first line says which (`proxied: your CLI API proxy`, or `proxied: your own login: <why>`).
 
+The proxy must list every model the roster names. A proxy older than a model answers `unknown provider for model <model>`: add the model to its list (or update the proxy) before you start a team on it, and again whenever an update changes the shipped rosters.
+
 ## Lean seats
 
 Every seat on every setup starts lean, as a Rex lane's agent does in its fresh VM home. Its command starts with `bin/lean`, inside `bin/proxied` when the proxy is set, and the seat loads only the agent-team plugin, the Linear MCP server (`https://mcp.linear.app/mcp`) and the repo's own instruction files and skills: none of your other plugins, skills (`~/.agents/skills` above all), hooks, memory, instruction files or MCP servers. It keeps the CLI's own system prompt, your login (linked, never copied), its session logs where they are written today, and every flag of the roster's command. The orchestrator starts lean too.
@@ -511,6 +513,7 @@ To stop a team yourself: close the `Mac Orchestra` workspace. For the lanes, clo
 | `did not finish` from `team.py clear`, exit 1 | Codex's `/new` and Antigravity's `/clear` open a menu; `clear` presses Enter on it once, and only when the row it wants is highlighted at the end of the screen | `team.py peek <seat>`, then pick the row yourself |
 | `not on PATH: cursor-agent` | the roster names a CLI this machine lacks | [drop it](#drop-a-cli-you-dont-have) |
 | `<seat> runs '<old>', the lineup asks for '<new>'` | the roster changed under a running seat | restart that seat ([above](#change-a-model)) |
+| `unknown provider for model <model>` in a seat | your CLI API proxy does not list the model the roster names | add it to the proxy ([above](#your-own-cli-api-proxy)), or [change the model](#change-a-model) |
 | `is Postgres set up? ...` | the database is down or missing | `launch/mac --setup-db` or `launch/server --setup-db` |
 | `port 8797 is taken by another program; set board_port in the lineup` | something else holds the port | change `board_port`, close the `board` tab, run the launcher |
 | `board: not served (tailscale ...)` on the server | Tailscale is down; the seats still start | bring Tailscale up, run the launcher again |
