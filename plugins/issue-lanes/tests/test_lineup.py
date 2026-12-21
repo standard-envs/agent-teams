@@ -52,9 +52,9 @@ def test_the_lineup_puts_claude_lanes_on_this_mac():
     assert by_cli == {
         "cursor-agent": ["grok-4.7-high"],
         "claude": [
-            "claude-opus-5-5",  # the orchestrator
-            "claude-opus-5-5",
-            "claude-sonnet-5-5",
+            "claude-opus-5-6",  # the orchestrator
+            "claude-opus-5-6",
+            "claude-sonnet-5-6",
             "claude-haiku-5-5",
             "claude-haiku-5-5",  # the watch seat
         ],
