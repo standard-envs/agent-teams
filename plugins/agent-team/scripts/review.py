@@ -127,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if r.returncode != 0:
         print(
-            f"review: the reviewer exited {r.returncode}; nothing recorded, so run it again",
+            f"review: the reviewer exited {r.returncode}; nothing recorded, so run it again"
+            + ("" if command else " (built-in review needs Claude Code 2.1.248 or later for --restricted)"),
             file=sys.stderr,
         )
         return r.returncode
