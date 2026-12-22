@@ -36,6 +36,10 @@ def test_the_reviewer_is_asked_to_end_on_a_one_line_count(tmp_path, monkeypatch)
     prompt = asked.read_text()
     assert prompt.endswith("+x = 1\n")
     assert "End with one line, `N important, M nit`" in prompt
+    assert (
+        "Read only files needed to judge this diff from the repository at the working directory; "
+        "never open data files, datasets, run folders, or anything outside that repository."
+    ) in prompt
 
 
 def test_the_reviewer_runs_outside_the_teams_hooks(tmp_path, monkeypatch):
@@ -56,3 +60,4 @@ def test_the_reviewer_runs_outside_the_teams_hooks(tmp_path, monkeypatch):
     assert "TEAM_RUN" not in kw["env"] and "TEAM_SEAT" not in kw["env"]
     assert argv[argv.index("--tools") + 1] == "Read,Grep,Glob"  # no Bash, Edit, WebFetch or Agent
     assert "--strict-mcp-config" in argv
+    assert "--restricted" in argv
