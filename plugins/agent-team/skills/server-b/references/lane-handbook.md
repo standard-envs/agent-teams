@@ -8,7 +8,7 @@ Read this before your first task. Each line here was a failed call in an earlier
   command out, or use an array. A glob that matches nothing is an error: quote it or check first.
 - Don't name a shell helper after an existing alias (`g`, `gs`, `ll`, ...).
 - `cp`, `mv` and `rm` are aliased to `-i` here and hang unattended commands; use `/bin/cp -f`, `/bin/mv -f` and `/bin/rm -f` on your own files.
-- Codex seats run long jobs in their own command session and wait for exit; `nohup ... &` jobs started from a command failed to run for three seats on 2026-12-21.
+- Codex seats run long jobs in their own command session and wait for exit. A bare `nohup ... &` job started from a command dies; for other Codex and pi seats, see the detached completion-message method in `waiting-and-messaging.md` under “Waits that cost nothing.”
 - Quote every argument that holds spaces, `#`, `*`, `?` or brackets.
 - Keep `set -o pipefail`, and write a read-only pipeline so its normal end is not an error: `sed -n
   1,20p` in place of `head -20` (head closes the pipe, and the command before it exits 141), and
@@ -33,7 +33,7 @@ Read this before your first task. Each line here was a failed call in an earlier
 
 ## Git
 
-- Check the default branch before branching with `git symbolic-ref refs/remotes/origin/HEAD`.
+- Check the default branch before branching: `git remote set-head origin --auto && git symbolic-ref --short refs/remotes/origin/HEAD`.
   Not every repo uses `main`.
 - Worktrees go under the repo's `.worktrees/`.
 - Never write in another seat's worktree or folder.

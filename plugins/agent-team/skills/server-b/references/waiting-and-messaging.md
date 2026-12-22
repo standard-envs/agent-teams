@@ -9,9 +9,10 @@ Every turn a seat spends waiting re-reads its whole context. Wait so the wait co
 - A file that will appear or change: `inotifywait -e close_write,create <dir>` in a background
   command.
 - A long command: start it in the background and let its completion wake you.
-- Codex and pi have no background-completion wake. Start the command detached, with its output to a
-  file under your scratch root and `team send <your seat> "done: exit $?" --from command` as its
-  last step. Say what you wait for, and end your turn.
+- Codex and pi have no background-completion wake. Server-b Codex seats use the command-session
+  instructions in `lane-handbook.md`; other Codex seats and pi start the command detached, with its
+  output to a file under your scratch root and `team send <your seat> "done: exit $?" --from command`
+  as its last step. Say what you wait for, and end your turn.
 
 ## Never
 
