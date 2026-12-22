@@ -102,9 +102,9 @@ busy, wait for it and say so; the guard refuses your CLI's own browser tools.
 
 ## Waiting on a long command
 
-On a CLI with no background-completion wake (Codex, pi), use `waiting-and-messaging.md`'s
-"Waits that cost nothing" section; it covers the server-b Codex command-session exception and the
-detached completion-message method for other Codex and pi seats.
+On a CLI with no background-completion wake (Codex, pi), server-b Codex seats run long jobs in their
+command session and wait for exit; other Codex seats and pi start the command detached, with
+`team send <your seat> "done: exit $?" --from command` as its last step, and end your turn.
 Never poll it with empty input.
 
 ## Actions that need a yes
