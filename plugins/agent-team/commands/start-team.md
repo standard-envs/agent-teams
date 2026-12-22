@@ -59,4 +59,4 @@ If any of these remain unclear, apply `orchestrator-loop`, step 1. Ask only for 
 6. Check QA can run, now: open the app signed in, in a tab of cmux's browser (never the user's own), and close it. Identify any missing sign-in or test data and handle it under `orchestrator-loop`, step 1.
 7. Find the command that runs the repo's tests (`python -m pytest`, `pnpm test`, `go test`): run one test file with it and see it find tests. Write the command under "Tests run with" in the run's `brief.md`.
 8. `team assign <seat> <ticket>` for the first seats (skill: `orchestrator-loop`).
-9. Tell the user the board's address (`http://127.0.0.1:<the lineup's board_port>/` for a Postgres run: 8797 for `mac.json`, 8795 MacB, 8794 MacC, 8793 MacD; also the `board` tab), who has what, and what you need from them.
+9. Tell the user the board's address (`http://127.0.0.1:<the lineup's board_port>/` for a Postgres run: 8797 for `mac.json`, 8795 MacB, 8794 MacC, 8793 MacD, 8792 Usage Killer; also the `board` tab), who has what, and what you need from them.

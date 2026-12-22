@@ -4,6 +4,7 @@ All notable changes to the plugins in this repository. Versions are per plugin.
 
 ## Unreleased
 
+- agent-team: `lineups/mac-usage-killer.json`, a fifth Mac team for heavy Claude work: an Opus 5.6 orchestrator at xhigh over three Opus at xhigh, two Opus at high, three Sonnet 5.6 at xhigh, and Haiku 5.5 at xhigh and max, with its own `Usage Killer` workspace, `agent_team_usage_killer` database and board on port 8792.
 - agent-team and issue-lanes: Claude Opus 5.6 and Claude Sonnet 5.6 take the 5.5 seats on every roster (Mac, server, issue lanes, alert triage), at the same efforts; Haiku stays on 5.5, its latest. A CLI API proxy must list both models, or a seat gets `unknown provider for model`. A team already running keeps the models it started with, and a launcher run over it stops and names each changed seat until that seat is restarted or the team is started as a new run. `se.toml` installs Grok 2.0.25.
 - agent-team: the mistake checker's and the local reviewer's `claude -p` go through your CLI API proxy (`bin/proxied`), as every seat's CLI does; on a server with no Claude login of its own the checker answered "Not logged in" every time. `docs/server.md` says Grok names the plugin's command `/start-backlog`.
 - agent-team and issue-lanes: a Claude seat marks the folder it starts in as trusted in your `~/.claude.json`, as answering yes to Claude Code's trust question does. A server run started in `~` opened every Claude seat on that question with "No, exit" chosen, and the orchestrator's first message pressed Enter on it, so the seats exited.

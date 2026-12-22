@@ -80,6 +80,7 @@ Each team is one lineup file and one launcher. Teams with different workspaces a
 | MacB, a second Mac team | `agent-team/lineups/mac-b.json` | `Mac Trace To Skill` | `127.0.0.1:8795` | `/agent-team:start-team` |
 | MacC, a Mac team with a Neon orchestrator | `agent-team/lineups/mac-c.json` | `Mac C` | `127.0.0.1:8794` | the start prompt in the agent-team README |
 | MacD, a Mac team with an Astra orchestrator | `agent-team/lineups/mac-d.json` | `Mac D` | `127.0.0.1:8793` | the start prompt in the agent-team README |
+| Usage Killer, an all-Claude heavy Mac team | `agent-team/lineups/mac-usage-killer.json` | `Usage Killer` | `127.0.0.1:8792` | `/agent-team:start-team` |
 | Issue lanes | `issue-lanes/lineups/lanes.json` | `Issue Lanes` | tailnet, port 8799 | `/issue-lanes:start-team` |
 | Alert triage | `agent-team/lineups/alert-triage.json` | `Alert Triage` | tailnet, port 8798 | `/issue-lanes:start-team`, naming its lineup (below) |
 | Linux server | `agent-team/lineups/server.json` | `Orchestra` | tailnet, port 8797 | `/agent-team:start-backlog` |
@@ -87,7 +88,7 @@ Each team is one lineup file and one launcher. Teams with different workspaces a
 | Linux server B with a Neon orchestrator, in place of server B | `agent-team/lineups/server-b-neon.json` | `Orchestra B` | tailnet, port 8796 | the start prompt in the agent-team `docs/server.md` |
 | Linux server B with a Grok orchestrator, in place of server B | `agent-team/lineups/server-b-grok.json` | `Orchestra B` | tailnet, port 8796 | the start prompt in the agent-team `docs/server.md` |
 
-Every Mac team keeps its record in Postgres, in the database its lineup's `store` names. Run `plugins/agent-team/launch/mac --setup-db` once before the first start of the Mac team, issue lanes or alert triage: it makes the `agent_team` database they share. MacB, MacC and MacD have their own, `agent_team_b`, `agent_team_c` and `agent_team_d`, each made by its own `--setup-db` (below).
+Every Mac team keeps its record in Postgres, in the database its lineup's `store` names. Run `plugins/agent-team/launch/mac --setup-db` once before the first start of the Mac team, issue lanes or alert triage: it makes the `agent_team` database they share. MacB, MacC, MacD and Usage Killer have their own, `agent_team_b`, `agent_team_c`, `agent_team_d` and `agent_team_usage_killer`, each made by its own `--setup-db` (below).
 
 ```
 # Mac
@@ -104,6 +105,10 @@ AGENT_TEAM_MAC_LINEUP=plugins/agent-team/lineups/mac-c.json plugins/agent-team/l
 # MacD: the same, with an Astra orchestrator
 AGENT_TEAM_MAC_LINEUP=plugins/agent-team/lineups/mac-d.json plugins/agent-team/launch/mac --setup-db
 AGENT_TEAM_MAC_LINEUP=plugins/agent-team/lineups/mac-d.json plugins/agent-team/launch/mac ~/Projects/my-repo
+
+# Usage Killer: the same, ten Claude seats under an Opus xhigh orchestrator
+AGENT_TEAM_MAC_LINEUP=plugins/agent-team/lineups/mac-usage-killer.json plugins/agent-team/launch/mac --setup-db
+AGENT_TEAM_MAC_LINEUP=plugins/agent-team/lineups/mac-usage-killer.json plugins/agent-team/launch/mac ~/Projects/my-repo
 
 # Issue lanes
 plugins/agent-team/launch/lanes --dir ~/Projects/my-repo
