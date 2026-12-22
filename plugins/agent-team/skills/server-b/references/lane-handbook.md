@@ -7,6 +7,8 @@ Read this before your first task. Each line here was a failed call in an earlier
 - The Bash tool on the server runs zsh. A variable holding a command is not word-split: write the
   command out, or use an array. A glob that matches nothing is an error: quote it or check first.
 - Don't name a shell helper after an existing alias (`g`, `gs`, `ll`, ...).
+- `cp`, `mv` and `rm` are aliased to `-i` here and hang unattended commands; use `/bin/cp -f`, `/bin/mv -f` and `/bin/rm -f` on your own files.
+- Codex seats run long jobs in their own command session and wait for exit; `nohup ... &` jobs started from a command failed to run for three seats on 2026-12-21.
 - Quote every argument that holds spaces, `#`, `*`, `?` or brackets.
 - Keep `set -o pipefail`, and write a read-only pipeline so its normal end is not an error: `sed -n
   1,20p` in place of `head -20` (head closes the pipe, and the command before it exits 141), and
@@ -14,6 +16,8 @@ Read this before your first task. Each line here was a failed call in an earlier
 
 ## The team commands
 
+- `team assign` clears a seat's session; don't use it while that seat has a running job. Message the seat and let it `board take`.
+- `board block` locks a ticket until the orchestrator reopens it; send questions by message instead.
 - `board` and `team` are the absolute paths the brief gives you. Don't search for them; there may be
   more than one copy on the machine, and only the brief's is current. A shell variable holding that
   path (`B=...; $B show`) is the same mistake: write the path out every time.
@@ -29,7 +33,7 @@ Read this before your first task. Each line here was a failed call in an earlier
 
 ## Git
 
-- Check the default branch before branching: `git remote show origin | sed -n 's/.*HEAD branch: //p'`.
+- Check the default branch before branching with `git symbolic-ref refs/remotes/origin/HEAD`.
   Not every repo uses `main`.
 - Worktrees go under the repo's `.worktrees/`.
 - Never write in another seat's worktree or folder.

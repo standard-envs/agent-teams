@@ -33,6 +33,7 @@ carries each seat's CPU share and the disk floor.
   your ticket names.
 - Leave no caches or uncommitted work in shared roots. Scratch data goes in your own scratch root,
   `<run folder>/scratch/<seat>/`, which you may delete inside; delete it before your handoff.
+- A VERIFY that ends DONE deletes a bundle's review hold; if publication must remain blocked, restore it immediately with `bin/hp hold <slug> --reason "waiting its turn to publish"`.
 - Run tests only in your own worktree, with `PYTHONDONTWRITEBYTECODE=1`. A test run in a shared
   checkout leaves files the guard will not let anyone delete without the user's yes.
 
