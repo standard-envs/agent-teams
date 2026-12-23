@@ -84,6 +84,7 @@ Each team is one lineup file and one launcher. Teams with different workspaces a
 | Issue lanes | `issue-lanes/lineups/lanes.json` | `Issue Lanes` | tailnet, port 8799 | `/issue-lanes:start-team` |
 | Alert triage | `agent-team/lineups/alert-triage.json` | `Alert Triage` | tailnet, port 8798 | `/issue-lanes:start-team`, naming its lineup (below) |
 | Linux server | `agent-team/lineups/server.json` | `Orchestra` | tailnet, port 8797 | `/agent-team:start-backlog` |
+| An all-Claude heavy team on the Linux server, in place of its team | `agent-team/lineups/server-usage-killer.json` | `Orchestra` | tailnet, port 8797 | `/agent-team:start-backlog` |
 | Linux server B | `agent-team/lineups/server-b.json` | `Orchestra B` | tailnet, port 8796 | `/agent-team:start-backlog` |
 | Linux server B with a Neon orchestrator, in place of server B | `agent-team/lineups/server-b-neon.json` | `Orchestra B` | tailnet, port 8796 | the start prompt in the agent-team `docs/server.md` |
 | Linux server B with a Grok orchestrator, in place of server B | `agent-team/lineups/server-b-grok.json` | `Orchestra B` | tailnet, port 8796 | the start prompt in the agent-team `docs/server.md` |
@@ -120,6 +121,9 @@ plugins/agent-team/launch/alert-triage --dir ~/Projects/my-repo
 
 # Linux server, on the server (or plugins/agent-team/launch/server-from-mac from the Mac)
 plugins/agent-team/launch/server ~/Projects/my-repo
+
+# The all-Claude heavy team on the Linux server, in place of the team above
+AGENT_TEAM_SERVER_LINEUP=plugins/agent-team/lineups/server-usage-killer.json plugins/agent-team/launch/server ~/Projects/my-repo
 
 # Linux server B, on the server
 AGENT_TEAM_SERVER_LINEUP=plugins/agent-team/lineups/server-b.json plugins/agent-team/launch/server ~/Projects/my-repo

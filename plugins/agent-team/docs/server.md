@@ -135,6 +135,17 @@ AGENT_TEAM_SERVER_LINEUP=~/Projects/agent-teams/plugins/agent-team/lineups/serve
 
 Grok loads the Claude Code plugin, so its slash commands include the plugin's commands, named without the plugin: type `/start-backlog`, not `/agent-team:start-backlog`. The `grok` seat is also a seat of the team (`agent8`).
 
+### An all-Claude heavy team on the server
+
+`lineups/server-usage-killer.json` is the server's team with the seats of the Mac's Usage Killer: an Opus orchestrator at xhigh over ten Claude seats, three Opus at xhigh (`agent1` to `agent3`), two Opus at high (`agent4`, `agent5`), three Sonnet at xhigh (`agent6` to `agent8`), and Haiku at xhigh (`agent9`) and max (`agent10`). It lists its own `agents` in place of a roster. It is the same team as `server.json`: the same `lineup` (so the same run folders, record and report cards), tmux sessions, board port and workspace. Start it in place of `server.json`, never beside it: end that team's seats first ([Stop](#stop)). It can run beside server B.
+
+```
+AGENT_TEAM_SERVER_LINEUP=$PWD/lineups/server-usage-killer.json launch/server ~/Projects/my-repo
+AGENT_TEAM_SERVER_LINEUP=~/Projects/agent-teams/plugins/agent-team/lineups/server-usage-killer.json launch/server-from-mac --directory ~/Projects/my-repo
+```
+
+The command in its orchestrator is `/agent-team:start-backlog`, as on `server.json`.
+
 ## Kick off the work
 
 In the orchestrator seat:
