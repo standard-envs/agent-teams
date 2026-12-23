@@ -1,0 +1,94 @@
+{
+  "lineup": "server",
+  "host": "the Linux server's team as an all-Claude heavy one, with the seats of lineups/mac-usage-killer.json: the same sessions, board port and record as lineups/server.json, so it runs instead of it, never beside it. Start it with AGENT_TEAM_SERVER_LINEUP pointing here.",
+  "store": "postgresql:///agent_team?port=5433",
+  "board_port": 8797,
+  "ssh_host": "server",
+  "host_repo": "~/Projects/agent-teams",
+  "host_lineup": "~/Projects/agent-teams/plugins/agent-team/lineups/server-usage-killer.json",
+  "rungs": {
+    "XHIGH": ["opus"],
+    "HIGH": ["opus"],
+    "MEDIUM": ["sonnet"],
+    "LOW": ["haiku"]
+  },
+  "agents": {
+    "orchestrator": {
+      "cli": "claude",
+      "model": "claude-opus-5-6",
+      "reasoning": "xhigh",
+      "model_window": "opus",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent1": {
+      "cli": "claude",
+      "model": "claude-opus-5-6",
+      "reasoning": "xhigh",
+      "model_window": "opus",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent2": {
+      "cli": "claude",
+      "model": "claude-opus-5-6",
+      "reasoning": "xhigh",
+      "model_window": "opus",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent3": {
+      "cli": "claude",
+      "model": "claude-opus-5-6",
+      "reasoning": "xhigh",
+      "model_window": "opus",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent4": {
+      "cli": "claude",
+      "model": "claude-opus-5-6",
+      "reasoning": "high",
+      "model_window": "opus",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent5": {
+      "cli": "claude",
+      "model": "claude-opus-5-6",
+      "reasoning": "high",
+      "model_window": "opus",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent6": {
+      "cli": "claude",
+      "model": "claude-sonnet-5-6",
+      "reasoning": "xhigh",
+      "model_window": "sonnet",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent7": {
+      "cli": "claude",
+      "model": "claude-sonnet-5-6",
+      "reasoning": "xhigh",
+      "model_window": "sonnet",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent8": {
+      "cli": "claude",
+      "model": "claude-sonnet-5-6",
+      "reasoning": "xhigh",
+      "model_window": "sonnet",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent9": {
+      "cli": "claude",
+      "model": "claude-haiku-5-5",
+      "reasoning": "xhigh",
+      "model_window": "haiku",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    },
+    "agent10": {
+      "cli": "claude",
+      "model": "claude-haiku-5-5",
+      "reasoning": "max",
+      "model_window": "haiku",
+      "command": "claude --dangerously-skip-permissions --disallowedTools Agent,Workflow --model {model} --effort {reasoning}"
+    }
+  }
+}

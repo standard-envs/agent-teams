@@ -225,6 +225,7 @@ Each setup reads a lineup, and the lineup names a roster:
 | MacD | `lineups/mac-d.json`, through `$AGENT_TEAM_MAC_LINEUP` | `lineups/mac-roster.json`, with its `astra` seat as the orchestrator |
 | Usage Killer | `lineups/mac-usage-killer.json`, through `$AGENT_TEAM_MAC_LINEUP` | none: it lists its own `agents` |
 | Linux server | `lineups/server.json` (or `$AGENT_TEAM_SERVER_LINEUP`) | `lineups/server-roster.json` |
+| Linux server, all-Claude heavy team | `lineups/server-usage-killer.json`, through `$AGENT_TEAM_SERVER_LINEUP`, in place of `server.json` ([docs/server.md](docs/server.md#an-all-claude-heavy-team-on-the-server)) | none: it lists its own `agents` |
 | Linux server B | `lineups/server-b.json`, through `$AGENT_TEAM_SERVER_LINEUP` | `lineups/server-roster.json` |
 | Linux server B, Neon orchestrator | `lineups/server-b-neon.json`, through `$AGENT_TEAM_SERVER_LINEUP`, in place of `server-b.json` ([docs/server.md](docs/server.md#server-b-with-a-neon-orchestrator)) | `lineups/server-roster.json`, with its `neon` seat as the orchestrator |
 | Linux server B, Grok orchestrator | `lineups/server-b-grok.json`, through `$AGENT_TEAM_SERVER_LINEUP`, in place of `server-b.json` ([docs/server.md](docs/server.md#server-b-with-a-grok-orchestrator)) | `lineups/server-roster.json`, with its `grok` seat as the orchestrator |
@@ -259,7 +260,7 @@ Or delete the seat from the roster. Either way the later seats move up a number,
 
 ### Add a seat or a tab
 
-Add new seats at the **end** of `seats`, so no one is renumbered. An extra tab that reuses a roster seat's model goes in the lineup as `"extra": {"watch": "haiku"}`, as the lanes do. A lineup may skip the roster and list its own `"agents": {"<tab>": {...}}`, as alert triage and Usage Killer do; a lineup with both is refused.
+Add new seats at the **end** of `seats`, so no one is renumbered. An extra tab that reuses a roster seat's model goes in the lineup as `"extra": {"watch": "haiku"}`, as the lanes do. A lineup may skip the roster and list its own `"agents": {"<tab>": {...}}`, as alert triage and the two Usage Killer lineups do; a lineup with both is refused.
 
 Other lineup keys: `orchestrator` (the roster seat that orchestrates, in place of the roster's own), `orchestrator_env` (environment variables put in front of the orchestrator's command alone, on the Mac and server launchers; never a secret, since it is written to the run folder), `seat` (the seats' name prefix, default `agent`), `workspace` (the cmux title), `store` (a Postgres DSN; without one the record is files), `board_port`, `board_bind`, `templates` (a folder whose files replace the run templates, such as `brief.md`; a `<name>.add.md` there is added to the end of `<name>.md` instead), `paths`, `sessions` (a session-name prefix for a second local-tmux team), and for the server `ssh_host`, `host_repo` and `host_lineup`.
 
