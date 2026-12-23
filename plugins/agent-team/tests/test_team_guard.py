@@ -398,7 +398,10 @@ def test_review_runs_sonnet_once_per_ticket_and_again_only_with_a_reason(
     git("add", "-A")
     argv = ["--run", str(run), "--seat", "agent1", "T1", "--base", "main"]
     assert review.main(argv) == 42  # a reviewer that fails records no review
-    assert "nothing recorded" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "nothing recorded" in error
+    assert "Claude Code 2.1.248 or later" in error
+    assert "--restricted" in error
     assert not [e for e in board.read_events(run)[0] if e.get("review")]
     (bin_ / "claude").write_text(
         f'#!/bin/sh\necho "$@" > {seen}\ncat > /dev/null\necho no defects\n'
@@ -411,6 +414,7 @@ def test_review_runs_sonnet_once_per_ticket_and_again_only_with_a_reason(
         "--tools",
         "Read,Grep,Glob",
         "--strict-mcp-config",
+        "--restricted",
     ]
     assert review.main(argv) == 1
     assert "had its local review" in capsys.readouterr().err

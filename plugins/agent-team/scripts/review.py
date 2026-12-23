@@ -41,7 +41,9 @@ PROMPT = (
     "negative cases, tests that prove nothing, unsafe actions. For each one give the file and "
     "line, what goes wrong and with which input, and name its defect class in a few words. Say "
     "plainly when you find nothing. Mark each one important or nit. End with one line, `N "
-    "important, M nit`, with your counts. Do not start other agents. The diff:\n\n"
+    "important, M nit`, with your counts. Do not start other agents. Read only files needed to judge "
+    "this diff from the repository at the working directory; never open data files, datasets, run "
+    "folders, or anything outside that repository. The diff:\n\n"
 )
 
 
@@ -113,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             r = subprocess.run(
                 # through your CLI API proxy, as every seat's claude goes (bin/proxied)
                 [str(Path(__file__).resolve().parents[1] / "bin" / "proxied"), "claude", "-p",
-                 "--model", MODEL, "--tools", TOOLS, "--strict-mcp-config"],
+                 "--model", MODEL, "--tools", TOOLS, "--strict-mcp-config", "--restricted"],
                 input=PROMPT + diff,
                 text=True,
                 cwd=wt,
@@ -125,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if r.returncode != 0:
         print(
-            f"review: the reviewer exited {r.returncode}; nothing recorded, so run it again",
+            f"review: the reviewer exited {r.returncode}; nothing recorded, so run it again"
+            + ("" if command else " (built-in review needs Claude Code 2.1.248 or later for --restricted)"),
             file=sys.stderr,
         )
         return r.returncode
