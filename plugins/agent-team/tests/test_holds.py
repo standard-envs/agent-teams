@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import fcntl
 import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -908,6 +910,57 @@ def test_a_mistake_warns_its_seat_and_the_same_again_tells_the_orchestrator(run,
     assert "2 times" in text and seat == "orchestrator" and "board hold agent2" in orch
     assert "untested-claim" in second.asked[-1].split("already told it got wrong")[1]
     assert held(run) == {}
+
+
+def says(text: str) -> tuple[dict]:
+    """A session row where the seat says `text`: a line of its own for a second call."""
+    return ({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}},)
+
+
+def test_one_check_of_a_session_waits_and_reads_all_that_came_meanwhile(run, monkeypatch, tmp_path):
+    started(run)
+    asked = []
+    monkeypatch.setattr(checker, "SETTLE", 0)
+    monkeypatch.setattr(checker, "ask", lambda text: asked.append(text.split("# NEW\n")[1]) or [])
+    old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
+    old.write_text("".join(json.dumps(row) + "\n" for text in ("One.", "Two.", "Three.") for row in says(text)))
+    new.write_text("".join(json.dumps(row) + "\n" for row in says("After a clear.")))
+    (run / "locks").mkdir(exist_ok=True)
+    start = lambda path: threading.Thread(target=checker.check, args=(run, "agent2", path.stem, path), daemon=True)  # noqa: E731
+    with (run / "locks" / "check-agent2.lock").open("a") as busy:  # a long check of the seat is running
+        fcntl.flock(busy, fcntl.LOCK_EX)
+        checks = [start(old) for _ in range(3)] + [start(new)]
+        for c in checks:
+            c.start()
+        waiting = lambda: [c.is_alive() for c in checks]  # noqa: E731
+        by = time.monotonic() + 5
+        while sum(waiting()[:3]) > 1 and time.monotonic() < by:
+            time.sleep(0.01)
+        assert sum(waiting()[:3]) == 1 and waiting()[3]  # the seat's other session is not dropped for it
+    for c in checks:
+        c.join(5)
+    assert not any(waiting())
+    assert sorted(a.strip() for a in asked) == ["SAID: After a clear.", "SAID: One.\nSAID: Two.\nSAID: Three."]
+    with old.open("a") as f:
+        f.write(json.dumps(says("Four.")[0]) + "\n")
+    checker.check(run, "agent2", "old", old)  # the one that waited holds nobody up afterwards
+    assert asked[-1].strip() == "SAID: Four."
+
+
+def test_the_second_ai_answers_in_time_whatever_effort_its_seat_runs_at(tmp_path, monkeypatch):
+    # As Claude Code does: with no --effort it thinks at the one the user saved for the model, here past the limit.
+    fake = tmp_path / "bin" / "claude"
+    fake.parent.mkdir()
+    fake.write_text(
+        '#!/bin/sh\ncase "$* $CLAUDE_CODE_EFFORT_LEVEL" in *"--effort medium"*" ") ;; *) exec sleep 5 ;; esac\n'
+        """cat >/dev/null; echo '{"structured_output": {"mistakes": [{"n": 1}]}}'\n"""
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("CLAUDE_CODE_EFFORT_LEVEL", "xhigh")  # it would win over --effort
+    monkeypatch.setattr(checker, "HUNG", 3)
+    for reader in (checker.MODEL, checker.JUDGE):
+        assert checker.answer(reader, "a session", {"n": {"type": "integer"}}) == [{"n": 1}]
 
 
 def test_the_second_ai_reads_every_message_a_seat_got_once(run, second):
