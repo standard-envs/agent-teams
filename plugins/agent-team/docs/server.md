@@ -122,7 +122,7 @@ AGENT_TEAM_SERVER_LINEUP=~/Projects/agent-teams/plugins/agent-team/lineups/serve
 
 In `agy` the command is `/agent-team:agent-team-cmd-start-backlog`: every `agy` seat gets the plugin installed in its own home (the plugin's [README](../README.md) says how).
 
-The `neon` seat is also a seat of the team (`agent9`), as on server B.
+The `neon` seat is also a seat of the team (`agent9`; `agent6` on server B, which starts without the three OpenAI seats).
 
 ### Server B with a Grok orchestrator
 
@@ -133,7 +133,7 @@ AGENT_TEAM_SERVER_LINEUP=$PWD/lineups/server-b-grok.json launch/server ~/Project
 AGENT_TEAM_SERVER_LINEUP=~/Projects/agent-teams/plugins/agent-team/lineups/server-b-grok.json launch/server-from-mac --directory ~/Projects/datasets-repo
 ```
 
-Grok loads the Claude Code plugin, so its slash commands include the plugin's commands, named without the plugin: type `/start-backlog`, not `/agent-team:start-backlog`. The `grok` seat is also a seat of the team (`agent8`).
+Grok loads the Claude Code plugin, so its slash commands include the plugin's commands, named without the plugin: type `/start-backlog`, not `/agent-team:start-backlog`. The `grok` seat is also a seat of the team (`agent8`; `agent5` on server B).
 
 ### An all-Claude heavy team on the server
 

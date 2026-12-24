@@ -4,7 +4,7 @@ All notable changes to the plugins in this repository. Versions are per plugin.
 
 ## Unreleased
 
-- agent-team: the server-b team (`lineups/server-b.json` and `server-b-grok.json`) starts without its three OpenAI seats, on the user's word; the other lineups keep theirs.
+- agent-team: the server-b team (`lineups/server-b.json`, `server-b-neon.json` and `server-b-grok.json`) starts without its three OpenAI seats, on the user's word, so its later seats move up three numbers (`neon` is `agent6`); the other lineups keep theirs.
 - agent-team: the second AI's readings run at medium effort. They used to take the effort saved for their model on that machine, and at `xhigh` a long session's readings never ended inside their 15 minutes. While one check of a session runs, at most one more waits for it: 997 once did, holding 11 GB of memory.
 - agent-team: `lineups/server-usage-killer.json` runs the Linux server's team with the all-Claude seats of the Mac's Usage Killer (an Opus 5.6 orchestrator at xhigh over five Opus, three Sonnet 5.6 and two Haiku 5.5), in place of `server.json`: the same board, sessions and record.
 - agent-team: the built-in local review confines Claude file tools to the ticket worktree, asks it to avoid data files, datasets and run folders, and requires Claude Code 2.1.248 or later for `--restricted`.
