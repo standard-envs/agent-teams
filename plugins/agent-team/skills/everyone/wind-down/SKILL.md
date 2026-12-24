@@ -45,12 +45,12 @@ or not built. One written only when the user asks is a deduction on your own car
 
 **Before the end:**
 
-1. Write a handoff only for a ticket that has none (`board show <ticket>`): yours replaces the seat's
-   own, which says more. Work from `team roster` and `board show`, not memory. Send the wind-down to every seat the roster
-   lists with a ticket or an open PR, check `board handoff --seat <seat>` before asking a seat for a
-   handoff, and check "Pick up here" against `board show`. The wind-down message to a seat lists every
-   ticket `board show` gives it (taken or in review). "Every seat handed off" is said only when
-   `board left` names no ticket without a handoff.
+1. Write a handoff only for a ticket that has none (`board show <ticket>`): yours replaces the
+   seat's own, which says more. Work from `team roster` and `board show`, not memory. Send the
+   wind-down to every seat the roster lists with a ticket or an open PR, check `board handoff --seat
+   <seat>` before asking a seat for a handoff, and check "Pick up here" against `board show`. The
+   wind-down message to a seat lists every ticket `board show` gives it (taken or in review). "Every
+   seat handed off" is said only when `board left` names no ticket without a handoff.
 2. `board cards` lists no PR with rounds missing, and `board handoff` names no ticket without a line.
 3. Every ticket is graded, failed and reassigned ones too, with an event for each deduction. Grades
    and the plugin edits below are written in this turn, never left for the next session.
