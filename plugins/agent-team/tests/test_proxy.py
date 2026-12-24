@@ -266,6 +266,51 @@ print(json.dumps({{"structured_output": {{"mistakes": [said]}}}}))
     assert checker.answer("sonnet", "text", {}) == [{"url": proxy, "own": None}]
 
 
+@pytest.mark.parametrize("argv", [["--run", "RUN", "--seat", "agent1", "--session", "s", "FILE"],
+                                  ["--seat", "agent1", "--run", "RUN", "FILE", "--session", "s"]])
+def test_a_checker_with_no_answer_tells_the_orchestrator_once_until_an_answer_comes(seat, monkeypatch, argv):
+    """Claude replies as a signed-out one does: its words in `result`, and an id that is new every time."""
+    import board
+    import checker
+
+    run, said, reply = seat["run"], seat["tmp"] / "session.jsonl", seat["tmp"] / "reply"
+    run.mkdir()
+    shutil.copy(Path(__file__).parent / "fixtures" / "team-agents.json", run / "agents.json")
+    claude = seat["tmp"] / "bin" / "claude"
+    claude.write_text(f"#!/bin/sh\ncat >/dev/null\nsed \"s/ID/$$/\" {reply}\n")
+    for name, value in seat["env"].items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("TEAM_SEAT", "orchestrator")  # its own checks run as it: the first to fail may be one
+    monkeypatch.setattr(checker, "SETTLE", 0)
+    told: list[str] = []
+    works = [False, True]  # the first message does not go
+    monkeypatch.setattr(checker.minder, "send", lambda run, to, text: told.append(text) or (works.pop(0) if works else True))
+
+    def checked(answer: str) -> int:
+        reply.write_text(answer)
+        with said.open("a") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Tests pass."}]}}) + "\n")
+        return checker.main([w.replace("RUN", str(run)).replace("FILE", str(said)) for w in argv])
+
+    signed_out = '{"is_error": true, "result": "Not logged in - Please run /login", "uuid": "ID"}'
+    limit = '{"is_error": true, "result": "limit reached, key sk-ant-' + "a1" * 15 + '", "uuid": "ID"}'
+    fine = '{"structured_output": {"mistakes": []}, "uuid": "ID"}'
+    assert checked(signed_out) == 2
+    assert told == ["the mistake checker gets no answer, so no seat's mistakes are called out: Not logged in - Please run /login"]
+    assert checked(signed_out) == 2 and told.pop() == told[0]  # it did not go, so it is sent again
+    assert [checked(signed_out), checked(limit)] == [2, 2] and len(told) == 1
+    waits = checker.fcntl.flock
+    monkeypatch.setattr(checker.fcntl, "flock", lambda *a: (_ for _ in ()).throw(BlockingIOError()))
+    assert checked(signed_out) == 0  # another check waits, so this one asks nothing: the outage goes on
+    monkeypatch.setattr(checker.fcntl, "flock", waits)
+    assert checked(signed_out) == 2 and len(told) == 1
+    assert checked(fine) == 0 and len(told) == 1
+    assert checked(limit) == 2 and len(told) == 2 and "sk-ant-" not in told[1]
+    monkeypatch.setattr(board, "change", lambda *a, **k: (_ for _ in ()).throw(board.BoardError("the team has ended")))
+    (run / "locks" / "checker-down").unlink()
+    assert checked(fine) == 2 and len(told) == 2  # the board's refusal is no outage of the checker
+
+
 def test_the_local_reviewers_claude_goes_to_the_proxy_too(seat, proxy, monkeypatch):
     """review.py's claude -p reviews a ticket's diff on the same login a seat has."""
     import shutil

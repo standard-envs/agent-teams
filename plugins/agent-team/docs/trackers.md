@@ -97,6 +97,9 @@ the issue, but configure its workflow to keep the issue open after merge until Q
 - An issue done without a PR (already fixed, nothing to do): a comment with the evidence, and the
   status set to done.
 - Without the GitHub integration: move the status when a seat takes the ticket and when its PR opens.
+- Pick up here: a comment on the issue the run was started from, or, for a project or view, on one
+  issue opened in that project for the run (wind-down). Each issue a ticket worked gets its own
+  handoff comment before `team done`.
 
 **Picking up.** The tracker is the one the run already logged (`team logbook` shows the
 `work source` row), not whatever `tracker.py` would say about the words "pick up where we left off".
