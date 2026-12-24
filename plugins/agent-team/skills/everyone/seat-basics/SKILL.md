@@ -35,7 +35,7 @@ Each item here cost a seat a turn or more in an earlier run.
     CI and releases reach you as a message from the orchestrator. The local review is `scripts/review.py`.
 
 Limits: answer, note and handoff take one line of at most 300 characters. `--log` takes a word or short
-phrase that starts with a letter, at most 41 characters. `board round` and `board norun` belong to the
+phrase that starts with a letter or a digit, at most 41 characters. `board round` and `board norun` belong to the
 orchestrator. `--no-verify` is the orchestrator's call: send it the gate output and wait.
 `git -c core.hooksPath=/dev/null` and `HUSKY=0` count as `--no-verify`. Message the orchestrator at a
 moment (plan ready, blocked, PR open, done), never with progress.
@@ -65,7 +65,9 @@ moment (plan ready, blocked, PR open, done), never with progress.
 - A worktree named on your ticket holds someone's unfinished work: read its `git status` and
   `git log origin/main..` first.
 - Build output, caches, downloads and throwaway venvs go in `$TEAM_RUN/scratch/$TEAM_SEAT/` or your
-  worktree, never the home folder or `/tmp`: those two are the only places you may delete.
+  worktree, never the home folder or `/tmp`: those two are the only places you may delete. Before a
+  test run, `mkdir -p "$TEAM_RUN/scratch/$TEAM_SEAT/tmp"` and `export TMPDIR` to it, and delete it
+  before your handoff. A test that opens a Unix socket needs a shorter path: ask.
 
 ## Claims
 
@@ -109,7 +111,8 @@ On a CLI with no background-completion wake (Codex, pi), server-b Codex seats ru
 command session and wait for exit; other Codex seats and pi start the command detached, with its output
 redirected to a file under `$TEAM_RUN/scratch/$TEAM_SEAT/`, then run
 `team send <your seat> "done: exit $?" --from command` as its last step and end their turn.
-Never poll it with empty input.
+Never poll it with empty input. Antigravity wakes you when a background task ends: say what you wait for
+and end your turn. Never call `manage_task status` to wait.
 
 ## Actions that need a yes
 
@@ -130,7 +133,8 @@ run. The brief and the team's skills win.
 ## A missing tool or credential
 
 Ask the orchestrator. Never search the keychain, other users' files, shell history or other
-sessions for a secret, and never print one.
+sessions for a secret, and never print one. Another CLI's saved login file counts as another user's
+secret, even when the same person owns it.
 
 ## Growing this skill
 

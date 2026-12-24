@@ -217,8 +217,8 @@ HARNESS_BY_PREFIX = {
     "grok": "grok",
     "cursor": "cursor-agent",
 }
-LOG_EVENT_RULE = "start with a letter, then at most 40 letters, digits, spaces, '-' or '_'"
-LOG_EVENT = re.compile(r"^[A-Za-z][\w -]{0,40}$")  # what LOG_EVENT_RULE says
+LOG_EVENT_RULE = "start with a letter or a digit, then at most 40 letters, digits, spaces, '-' or '_'"
+LOG_EVENT = re.compile(r"^[A-Za-z0-9][\w -]{0,40}$")  # what LOG_EVENT_RULE says
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates" / "team-run"
 
 

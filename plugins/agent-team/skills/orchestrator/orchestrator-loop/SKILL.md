@@ -56,10 +56,9 @@ At every wake, also:
   with a ticket taken, name the wake for each wait: the minder covers seats, and `team wake <run>`
   covers GitHub runs. Never read CI yourself.
 - Check the held seats and release any whose own condition is met (`board release <seat> "<why>"`).
-  When the checker reports a seat's same mistake 3 or more times, run
-  `board hold <seat> "<kind> xN: answer each open mistake with its command output"` before you send
-  that seat anything else. Release it once `board answer` covers each open mistake. While it is held,
-  give its takeovers and redesigns to another seat on the rung.
+- Read each checker line. Strike a wrong call with `board wrong`. Hold the seat with `--mistake N`
+  only when what it does next rests on the mistaken claim, or the act was unsafe. Never hold and
+  release in one command: send the correction instead.
 - When a seat says its PR is open, check the ticket's PR column before you end the turn. Record a
   board write (ruling, note, block) and see it succeed before you tell anyone it is recorded. A board
   line takes at most 300 characters; put longer detail in a file under `plans/` and name it. Before
@@ -120,7 +119,10 @@ seat (server-b `P6`), not an orchestrator read.
   account or test data QA will need; follow step 1 for missing prerequisites. Approve no database or
   performance plan without the real read attached. A plan you reject on your own read names the
   statement and parameters you ran. An approval that says where build output, caches or downloads go
-  names `$TEAM_RUN/scratch/<seat>/`, never a home-folder or `/tmp` folder.
+  names `$TEAM_RUN/scratch/<seat>/`, never a home-folder or `/tmp` folder. A temp folder you
+  give a seat is inside it too: the hook refuses deletes anywhere else. When the ticket's PR will have
+  nothing to run (data rows, a document, a read-only report), record `board norun <ticket> "<why>"` as
+  you approve the plan.
 - **Stop 2, the diff.** Approve on the diff file's `## For approval` block, `git diff --stat`, and the
   `N important, M nit` line from `scripts/review.py` (or the repo's own review command's exit code
   and last line, when `team.toml` sets one): the commit the block names with nothing uncommitted,
@@ -169,7 +171,10 @@ When `merge_by = "orchestrator"`, on every PR, a seat's or nobody's:
    now.
 3. `board ready <pr>`: the head, every review thread, every check, and `main` green.
 4. The merge `board ready` prints (`gh pr merge <pr> --repo <owner/name> --squash --match-head-commit <sha>`), one PR at a time, only after the release
-   before it succeeded. The hook refuses a commit that did not pass `board ready`. A failed release
+   before it succeeded. The hook refuses a commit that did not pass `board ready`, and reads
+   `gh api -X PUT repos/<owner/name>/pulls/<pr>/merge -f sha=<sha>` the same way. When GitHub refuses
+   GraphQL reads, `board ready` cannot run, whatever `gh api rate_limit` says is left: leave the PR and
+   try at a later wake. A one-row or data-only PR needs `board ready` too. A failed release
    stops the line. A PR pushed with `--no-verify` is tested at its
    head first. If GitHub still needs an approving review, obtain the review unless the person
    explicitly permits bypassing that rule for this repository, PR and head commit. Only then use

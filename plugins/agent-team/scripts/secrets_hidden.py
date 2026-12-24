@@ -1,9 +1,9 @@
 """secrets_hidden: a tool's result with its secrets hidden.
 
-A secret is a token in one of the forms its issuer gives it, a private key, the password in a
-connection string, the value in SOME_TOKEN=value, or the value of one of this machine's own secret
-environment variables, wherever it is printed. Any other password looks like any other word, and is
-not found.
+A secret is a token in one of the forms its issuer gives it, a private key, a login in a Docker client
+config, the password in a connection string, the value in SOME_TOKEN=value, or the value of one of this
+machine's own secret environment variables, wherever it is printed. Any other password looks like any
+other word, and is not found.
 """
 
 from __future__ import annotations
@@ -27,6 +27,9 @@ TOKENS = re.compile(
     r"|-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
     r"(?:.*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|(?:\\n|[A-Za-z0-9+/=\s,:-]){60,})"
     r"|(?i:(?<=secret_access_key)|(?<=secretaccesskey))(?P<is>[\"']?\s*[=:]\s*[\"']?)[A-Za-z0-9/+=]{40}"
+    # a login in a Docker client config, whose quotes are escaped when it is JSON inside JSON
+    r"|(?P<docker>\\*\"(?:auth|identitytoken|registrytoken)\\*\"\s*:\s*\\*\")"
+    r"(?=[A-Za-z0-9+/=]*\d)[A-Za-z0-9+/=]{20,}+(?![\w-]|\.[\w-])"  # not the first part of a JWT, hidden whole above
     # SOME_TOKEN=value, as `env` and `ps` print it; a real one has a digit, and a place for one does not
     r"|(?:(?<=KEY)|(?<=TOKEN)|(?<=SECRET)|(?<=PASSWORD)|(?<=PASSWD))(?P<eq>=[\"']?)(?=[^\s\"']*\d)[A-Za-z0-9+/=_.~-]{16,}",
     re.DOTALL,
@@ -53,7 +56,7 @@ def hide(value: Any) -> Any:
     if isinstance(value, str):
         for secret in own():
             value = value.replace(secret, HIDDEN)
-        return PASSWORD.sub(rf"\1{HIDDEN}\3", TOKENS.sub(lambda m: (m["is"] or m["eq"] or "") + HIDDEN, value))
+        return PASSWORD.sub(rf"\1{HIDDEN}\3", TOKENS.sub(lambda m: (m["is"] or m["eq"] or m["docker"] or "") + HIDDEN, value))
     if isinstance(value, list):
         return [hide(v) for v in value]
     if isinstance(value, dict):

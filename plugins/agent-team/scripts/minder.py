@@ -133,6 +133,11 @@ def owed(m: dict[str, Any]) -> list[str]:
     return ([] if m["told"] else [seat]) + (["orchestrator"] if lead else [])
 
 
+def nth(n: int) -> str:
+    """1st, 2nd, 3rd, 4th, 11th."""
+    return f"{n}{'th' if n % 100 in (11, 12, 13) else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
 def untold(run: Path, events: list[dict[str, Any]]) -> bool:
     """Whether `tell` has a mistake still to tell a seat of the roster."""
     seats = board.roster(run)
@@ -155,15 +160,13 @@ def tell(run: Path) -> None:
             text = (
                 f"WARNING, mistake {m['n']} ({m['kind']}): {m['what']} The line: {m['quote']!r}. {m.get('proof', '')}{again}"
                 f" Do this now: {m['fix']} It is in red on the board until you answer:"
-                f' `board answer {m["n"]} "<what you did, or why this is wrong>"`.'
+                f' `board answer {m["n"]} "<what you did, or why this is wrong; 300 characters at most>"`.'
             )
-            lead = f"{seat} made the same mistake {m['times']} times ({m['kind']}, mistake {m['n']}): {m['what']}"
-            lead += f' Look at it: `board hold {seat} "<why>"` stops it, `board wrong {m["n"]} "<why>"` strikes a wrong call.'
-            if m["times"] >= 3:
-                lead += (
-                    f' Third time or more: hold it now with board hold {seat} "<why>" and give its takeovers'
-                    " to another seat (orchestrator-loop, each wake)."
-                )
+            lead = (
+                f"{seat}, mistake {m['n']} ({m['kind']}, the {nth(m['times'])} of this kind this run): {m['what']}"
+                f' Look at it: `board wrong {m["n"]} "<why>"` strikes a wrong call, `board hold {seat} "<why>"` stops'
+                f" the seat. Hold it, with `--mistake {m['n']}`, only when what it does next rests on this."
+            )
             for to in owed(m):
                 said = text if to == seat else lead
                 if send(run, to, " ".join(said.split()), "checker"):

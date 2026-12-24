@@ -15,6 +15,7 @@ for folder in ("scripts", "hooks"):
     sys.path.insert(0, str(PLUGIN / folder))
 import board
 import holds
+import store
 import team_start
 import team_stop
 from test_board_rules import b, run  # noqa: F401  (run is a fixture)
@@ -233,10 +234,26 @@ def test_the_orchestrator_is_kept_going_once_while_seats_are_free_beside_ready_t
     assert kept() == ""  # the same list a second time: it chose to stop
     b(run, "take", "T1", "--seat", "agent1")
     b(run, "add", "more", "--class", "build", *ORCH)
-    assert "agent2 free, 1 ticket ready" in kept()  # a new list keeps it going again
+    assert "agent2 free, 1 ticket ready: T2." in kept()  # a new list keeps it going again
+    b(run, "block", "T2", "waits", *ORCH)
+    b(run, "add", "in its place", "--class", "build", *ORCH)
+    assert kept() == ""  # as many, and only the id is new
+    b(run, "reopen", "T2", "go on", *ORCH)
+    assert "agent2 free, 2 tickets ready: T2, T3." in kept()
+    b(run, "block", "T3", "waits", *ORCH)
     b(run, "take", "T2", "--seat", "agent2")
     b(run, "add", "third", "--class", "build", *ORCH)
     assert kept() == ""  # no free seat
+
+
+def test_the_free_seats_line_names_every_ready_ticket(run, monkeypatch, capsys):
+    monkeypatch.setattr(team_stop, "check", lambda r, seat, call: None)
+    monkeypatch.setattr(board, "live_tabs", lambda r: {"orchestrator": "surface:1", "agent1": "surface:2"})
+    for n in range(7):
+        b(run, "add", f"work {n}", "--class", "build", *ORCH)
+    capsys.readouterr()
+    assert stop(run, monkeypatch, "orchestrator") == 0
+    assert "agent1 free, 7 tickets ready: T1, T2, T3, T4, T5, T6, T7." in capsys.readouterr().out
 
 
 def test_a_held_orchestrator_or_an_unreadable_board_lets_the_orchestrator_stop(run, monkeypatch, capsys):
@@ -255,3 +272,28 @@ def test_a_held_orchestrator_or_an_unreadable_board_lets_the_orchestrator_stop(r
 
     monkeypatch.setattr(board, "read_events", unreadable)
     assert stop(run, monkeypatch, "orchestrator") == 0 and capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    ("entry", "folder", "child"),
+    [("sdk-cli", ".claude/projects/p", True), ("sdk-ts", ".claude/projects/p", True), ("cli", ".claude/projects/p", False),
+     # another CLI's seat, which inherited the variable from the terminal it was started in
+     ("sdk-cli", ".codex/sessions/2026", False), ("sdk-cli", ".pi/agent/sessions/--x-.claude-worktrees-y--", False)],
+)  # fmt: skip
+def test_a_headless_claude_a_seats_script_started_is_no_seat(run, monkeypatch, capsys, tmp_path, entry, folder, child):
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entry)
+    monkeypatch.setenv("TEAM_RUN", str(run))
+    monkeypatch.setenv("TEAM_SEAT", "agent2")
+    checked, sent, recorded = [], [], []
+    monkeypatch.setattr(team_stop, "check", lambda r, seat, call: checked.append(seat))
+    monkeypatch.setattr(team_stop, "unfinished", lambda r, seat: "mistake 1 has no answer")
+    monkeypatch.setattr(team_stop.minder, "send", lambda r, seat, text, by="minder", landed=False: sent.append(text) or True)
+    monkeypatch.setattr(store.store_for(run).__class__, "add_session", lambda self, *a: recorded.append(a))
+    body = {"session_id": "s1", "cwd": str(run), "transcript_path": str(tmp_path / folder / "s1.jsonl")}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(body)))
+    assert team_start.main() == 0
+    assert ("You are seat agent2" in capsys.readouterr().out) is not child and len(recorded) == (not child)
+    assert stop(run, monkeypatch, "agent2", body=body) == 0
+    assert ("mistake 1 has no answer" in capsys.readouterr().out) is not child and len(checked) == (not child)
+    assert stop(run, monkeypatch, "agent2", "--failure", body=body | {"error": "rate_limit"}) == 0
+    assert len(sent) == (not child)

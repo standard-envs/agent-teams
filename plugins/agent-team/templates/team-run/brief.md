@@ -71,8 +71,8 @@ Your rung is the one the run's `lineup.json` lists your model under (`rungs`); a
 
 - **Claude:** skip general skills that babysit PRs or resolve feedback. End your turn to wait; don't sleep.
 - **Codex:** never call `spawn_agent`; your seat starts with agents off. Plain `python3` may be too old here, so use `board` and `team` as above.
-- **Antigravity:** no Claude settings reach you, so `seat-basics` is the whole rulebook. Read a command's help; don't guess.
-- **pi, Grok (`cursor-agent`) and any seat with no tracker access:** `board handoff` is how your state reaches the project. A missing tool or credential means ask the orchestrator; never search for one.
+- **Antigravity:** no Claude settings reach you, so `seat-basics` is the whole rulebook. Read a command's help; don't guess. A finished background task wakes you: end your turn to wait, never poll.
+- **pi and Grok (`cursor-agent`):** Linear is set up in your seat. If its tools do not load, tell the orchestrator in one line and ask for the issue's text; never use another CLI's login.
 
 ## Stop 0, for a ticket from an issue
 

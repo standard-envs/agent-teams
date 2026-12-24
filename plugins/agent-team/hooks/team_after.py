@@ -2,7 +2,8 @@
 """team_after: the agent-team plugin's hook for a tool call that just ran.
 
 It hides secrets in what the tool gave back before the model reads it (scripts/secrets_hidden.py), and it
-starts the second AI (scripts/checker.py) after a command that ships something.
+starts the second AI (scripts/checker.py) after a command that ships something, unless a headless Claude
+that a seat's script started ran it (calls.headless).
 
 Claude Code, Grok, Antigravity and Pi take a changed result, Claude Code only that of a tool that worked:
 what a failed command printed is not hidden. Codex takes only a message in its place, so it gets the
@@ -53,7 +54,7 @@ def main() -> int:
     run, seat = os.environ.get("TEAM_RUN"), os.environ.get("TEAM_SEAT")
     if call is None or not run or not seat:
         return 0
-    if call.tool == "Bash":
+    if call.tool == "Bash" and not call.child:
         from team_guard import ships  # only here: it loads the board
 
         if ships(str(call.given.get("command") or "")):

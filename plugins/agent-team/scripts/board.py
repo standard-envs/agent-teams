@@ -118,7 +118,8 @@ A ticket is open, taken, review, blocked, waiting (a question for the person) or
   ran     with "not runnable before merge: WHY" in place of a command, records that the change can
           only run once released, and tells the orchestrator, who runs it then.
   size    a ticket's changed lines outside tests and lockfiles, from its worktree against the
-          merge base with --base (default origin/main), or a planned --lines count; exit 1 over
+          merge base with --base (default: the ticket's base branch, else the repo's default
+          branch), or a planned --lines count; exit 1 over
           team.toml's max_pr_lines.
   ready   reads PR's head, its unresolved review threads (every page), the checks at its head and
           the default branch's checks from GitHub; exit 1 when any is not ready or the PR's ticket
@@ -159,7 +160,7 @@ one exits. It stops when the run folder is gone, or when its own workspace is no
 run of the team now has the open one with its title. --once checks one time and exits.
 
 recover lists the repo's worktrees that still hold unfinished work: uncommitted changes, or commits
-past --base (default origin/main) with no merged or closed PR. Each comes with its branch, PR, last
+past --base (default: the repo's default branch) with no merged or closed PR. Each comes with its branch, PR, last
 commit, and the newest Claude session under --projects (default ~/.claude/projects) whose cwd was
 inside it ("ended there" when its last cwd was), with the command that resumes that session.
 --since YYYY-MM-DD skips worktrees with neither git activity nor such a session since that day.
@@ -1870,7 +1871,11 @@ def cmd_put(run: Path, args: argparse.Namespace) -> int:
         if t["state"] == "review" and (seat == t["owner"] or seat in chiefs()):
             return True
         if t["state"] != "taken":
-            how = f': `board reopen {t["id"]} "<why>"` opens it again' if t["state"] in ("blocked", "waiting") else ""
+            how = ""
+            if t["state"] in ("blocked", "waiting"):  # only a chief may reopen one
+                how = ': the orchestrator reopens it: send it a message (`team send orchestrator "<why>"`)'
+                if seat in chiefs():
+                    how = f': `board reopen {t["id"]} "<why>"` opens it again'
             raise Refused(f"{t['id']} is {t['state']}; only a taken ticket is put back{how}")
         holder_or_chief(seat, t, "put it back")
         return False
@@ -2702,9 +2707,10 @@ def cmd_size(run: Path, args: argparse.Namespace) -> int:
         wt = workdir(t)
         if not wt:
             raise BoardError(f"{t['id']} has no worktree on this machine; pass --lines N")
-        out = git(wt, "diff", "--numstat", "--merge-base", args.base)
+        base = default_base(wt, t) if args.base is None else args.base
+        out = git(wt, "diff", "--numstat", "--merge-base", base)
         if out is None:
-            raise BoardError(f"git could not diff {wt} against {args.base}")
+            raise BoardError(f"git could not diff {wt} against {base}")
         lines = 0
         for row in out.splitlines():
             added, deleted, path = (row.split("\t", 2) + ["", ""])[:3]
@@ -4422,6 +4428,15 @@ def git(path: str | Path, *args: str) -> str | None:
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def default_base(folder: str | Path, ticket: dict[str, Any] | None = None) -> str:
+    """The ref work in `folder` is measured against when no --base is given: the ticket's own base branch
+    on origin when it names one that is there, else origin's default branch, else origin/main."""
+    named = f"origin/{str(ticket['base']).removeprefix('origin/')}" if ticket and ticket.get("base") else None
+    if named and git(folder, "rev-parse", "--verify", "-q", f"{named}^{{commit}}"):
+        return named
+    return git(folder, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD") or "origin/main"
+
+
 def slug(path: str | None) -> str | None:
     """OWNER/NAME of the repo a folder is in (its URL can hold a login), or None."""
     url = git(path, "remote", "get-url", "origin") if path else None
@@ -4631,6 +4646,8 @@ def cmd_recover(run: Path | None, args: argparse.Namespace) -> int:
             since = datetime.fromisoformat(args.since).astimezone().timestamp()
         except ValueError:
             raise BoardError(f"--since {args.since!r} is not a date (YYYY-MM-DD)")
+    if args.base is None:
+        args.base = default_base(repo)
     rows = recover(repo, since, args.base, Path(args.projects).expanduser())
     if args.json:
         print(json.dumps(rows, indent=2))
@@ -4890,7 +4907,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     c = command("size", "a ticket's changed lines against team.toml's max_pr_lines")
     c.add_argument("id")
-    c.add_argument("--base", default="origin/main")
+    c.add_argument("--base")
     c.add_argument("--lines", type=int, help="check a planned count instead (Stop 1)")
     c = command("ready", "the facts a ready claim rests on, read from GitHub")
     c.add_argument("pr", type=int)
@@ -4916,7 +4933,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     c.add_argument("--repo", required=True)
     c.add_argument("--since", help="YYYY-MM-DD")
-    c.add_argument("--base", default="origin/main")
+    c.add_argument("--base")
     c.add_argument("--projects", default="~/.claude/projects")
     c.add_argument("--json", action="store_true")
     c.add_argument(

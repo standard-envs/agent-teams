@@ -1281,10 +1281,23 @@ def test_other_seats_get_no_ctrl_u(env):
 
 def test_a_refused_log_event_says_the_rule(env, capsys):
     (env.run / "logbook.md").write_text("")
-    for bad in ("2nd try", "x" * 42):
+    for bad in ("_try", "x" * 42):
         assert team(env, "log", "agent1", bad, "detail") == 2
-        assert "start with a letter, then at most 40 letters, digits, spaces, '-' or '_'" in capsys.readouterr().err
+        assert "start with a letter or a digit, then at most 40 letters, digits, spaces, '-' or '_'" in capsys.readouterr().err
     assert team(env, "log", "agent1", "x" * 41, "detail") == 0
+
+
+def test_a_message_goes_with_a_log_event_that_starts_with_a_digit(env, capsys):
+    log = env.run / "logbook.md"
+    log.write_text("")
+    assert team(env, "send", "agent4", "it is up", "--log", "734 pushed") == 0
+    assert team(env, "send", "agent4", "--log", "2nd try", "again") == 0
+    assert "734 pushed" in log.read_text() and "2nd try" in log.read_text()
+    before = log.read_text()
+    for bad in ("--log=-pushed", "--log=_pushed"):
+        assert team(env, "send", "agent4", "x", bad) == 2
+        assert "start with a letter or a digit" in capsys.readouterr().err
+    assert log.read_text() == before
 
 
 @pytest.fixture

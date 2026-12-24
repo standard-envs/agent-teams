@@ -346,6 +346,54 @@ def test_size_checks_a_planned_count_and_a_worktree_against_max_pr_lines(
     assert b(run, "size", "T1", "--lines", "90") == 0
 
 
+def on_master(tmp_path: Path) -> Path:
+    """A clone whose default branch is master, one 10-line file past it, and past origin/dev another 5."""
+    repo = tmp_path / "clone"
+    repo.mkdir()
+
+    def git(*a: str) -> None:
+        who = ("-c", "user.email=a@b", "-c", "user.name=a")
+        subprocess.run(["git", "-C", str(repo), *who, *a], check=True, capture_output=True)
+
+    git("init", "-q", "-b", "work")
+    git("commit", "-q", "--allow-empty", "-m", "base")
+    git("update-ref", "refs/remotes/origin/dev", "HEAD")
+    (repo / "dev.py").write_text("x = 1\n" * 5)
+    git("add", "-A")
+    git("commit", "-q", "-m", "on master")
+    git("update-ref", "refs/remotes/origin/master", "HEAD")
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
+    (repo / "app.py").write_text("x = 1\n" * 10)
+    git("add", "-A")
+    return repo
+
+
+def test_size_measures_against_the_tickets_base_else_the_repos_default_branch(run, tmp_path, capsys):
+    repo = str(on_master(tmp_path))
+    for title, base in (("one", ()), ("two", ("--base", "dev")), ("three", ("--base", "gone"))):
+        assert b(run, "add", title, "--worktree", repo, *base, "--seat", "orchestrator") == 0
+
+    def lines(*argv: str) -> int:
+        capsys.readouterr()
+        assert b(run, *argv) == 0
+        return int(capsys.readouterr().out.split()[1])
+
+    assert (lines("size", "T1"), lines("size", "T2"), lines("size", "T3")) == (10, 15, 10)
+    dev, master = ("--base", "origin/dev"), ("--base", "origin/master")
+    for before, after in ((("--seat", "agent1"), ()), ((), ("--seat", "agent1"))):
+        assert lines(*before, "size", "T1", *after) == 10 and lines(*before, "size", *after, "T2") == 15
+        assert lines(*before, "size", *dev, "T1", *after) == lines(*before, "size", "T1", *after, *dev) == 15
+        assert lines(*before, "size", "T2", *master, *after) == 10
+
+
+def test_recover_counts_commits_past_the_repos_default_branch(run, tmp_path, capsys):
+    repo, wt = on_master(tmp_path), tmp_path / "wt"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", str(wt), "origin/master"], check=True)
+    (wt / "half.py").write_text("x = 1\n")
+    assert b(run, "recover", "--repo", str(repo), "--projects", str(tmp_path / "none")) == 0
+    assert "1 changed files · 0 commits past origin/master" in capsys.readouterr().out
+
+
 SPEC = "---\npr: {pr}\ntier: 0\n{extra}needs: []\nunblocks: []\nbranch: eq/{pr}\nstatus: spec\n---\n# PR {pr}: spec\n"
 
 

@@ -119,26 +119,30 @@ def test_a_report_that_did_not_land_is_tried_again(run, screen, sent):
     assert len(out) == 2 and len(quiets(run)) == 1
 
 
-def leads(run, monkeypatch, times: int) -> str:
+def leads(run, monkeypatch, times: int, to: str = "orchestrator") -> str:
     m = {
         "n": 4, "for_seat": "agent1", "times": times, "kind": "wrong-fact", "what": "said X.",
-        "quote": "X", "proof": "", "fix": "Check X.", "told": True, "lead": False, "answer": None, "about": None,
+        "quote": "X", "proof": "", "fix": "Check X.", "told": to == "orchestrator", "lead": False, "answer": None, "about": None,
     }  # fmt: skip
     monkeypatch.setattr(board, "mistakes", lambda run, events: [m])
     monkeypatch.setattr(minder, "record", lambda *a, **k: None)
     out: list[tuple[str, str]] = []
     monkeypatch.setattr(minder, "send", lambda run, seat, text, by="minder", landed=False: out.append((seat, text)) or True)
     minder.tell(run)
-    return " ".join(text for seat, text in out if seat == "orchestrator")
+    return " ".join(text for seat, text in out if seat == to)
 
 
-def test_a_third_repeat_asks_the_orchestrator_to_hold_the_seat(run, monkeypatch):
-    assert "Third time or more" in leads(run, monkeypatch, 3)
-    assert "board hold agent1" in leads(run, monkeypatch, 3)
+@pytest.mark.parametrize(("times", "nth"), [(2, "2nd"), (3, "3rd"), (11, "11th"), (21, "21st")])
+def test_a_repeat_is_named_to_the_orchestrator_with_no_order_to_hold(run, monkeypatch, times, nth):
+    said = leads(run, monkeypatch, times)
+    assert f"agent1, mistake 4 (wrong-fact, the {nth} of this kind this run): said X." in said
+    assert '`board wrong 4 "<why>"`' in said and '`board hold agent1 "<why>"`' in said
+    assert "Hold it, with `--mistake 4`, only when what it does next rests on this." in said
+    assert "hold it now" not in said and "same mistake" not in said
 
 
-def test_a_second_repeat_does_not(run, monkeypatch):
-    assert "Third time or more" not in leads(run, monkeypatch, 2)
+def test_a_seat_told_of_a_mistake_gets_the_limit_of_its_answer(run, monkeypatch):
+    assert "300 characters at most" in leads(run, monkeypatch, 1, to="agent1")
 
 
 def test_a_seat_given_its_ticket_by_reassign_is_reported(run, screen, sent):

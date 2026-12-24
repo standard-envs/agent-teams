@@ -1,8 +1,8 @@
 # Where the work comes from: GitHub issues or Linear
 
 A team takes its work from one tracker per run: GitHub issues (the default) or a Linear project.
-The orchestrator reads and updates the tracker. The seats work from the board, and each one gets its
-issue's text in a file, so a seat needs no tracker access of its own.
+The orchestrator reads and updates the tracker. The seats work from the board. Each one gets its
+issue's text in a file, and can read the tracker too.
 
 ## Choosing the tracker
 
@@ -39,16 +39,23 @@ the owning issue; on failure, keep it open and add a board fix ticket for that s
 
 ## Linear
 
-**Setup, once per machine.** The orchestrator's CLI needs Linear's MCP server, signed in. For
-Claude Code:
+**Setup, once per machine.** Every seat starts with Linear's MCP server set up (`bin/lean`). Sign in
+once with each CLI your lineup uses; all seats of a CLI share that sign-in, except Grok's, which each
+sign in on their own. For Claude Code:
 
 ```
 claude mcp add --transport http --scope user linear https://mcp.linear.app/mcp
 ```
 
-then `/mcp` in a Claude Code session to sign in to your Linear workspace. Other CLIs take the same
-server URL in their own MCP settings. A seat that has it may read its issue there too, but none
-needs it.
+then `/mcp` in a Claude Code session to sign in to your Linear workspace. For pi:
+
+```
+pi mcp add linear --url https://mcp.linear.app/mcp
+pi mcp login linear
+```
+
+A pi seat with no sign-in says so as it starts. Other CLIs take the same server URL in their own MCP
+settings.
 
 For a PR to link to its issue and move it along, install Linear's GitHub integration for the repo
 (Linear: Settings > Integrations > GitHub). Without it, the orchestrator moves each issue's status
