@@ -19,10 +19,10 @@ Handoffs, the context check and QA are the shared skills' too (`wind-down`, `con
 | Role | Who | Does |
 | --- | --- | --- |
 | Orchestrator | the ruling seat | specs, decisions, approvals on the For-approval blocks and review results, merges, grades. Never the runner, the reviewer or the clerk. |
-| XHIGH | Opus, Neon, Astra at xhigh | work assigned to XHIGH by the team's settings |
-| HIGH | Opus, Neon, Astra at high | open approaches, security, migrations, concurrency, reviews, larger builds |
-| MEDIUM | Sonnet, Terra, DeepSeek, Grok, Hydrogen | smaller settled specs and fixes, independent QA |
-| LOW | Haiku, Luna at xhigh | clerk and runner work: publish loops, trials, board upkeep |
+| XHIGH | Opus, Neon at xhigh | work assigned to XHIGH by the team's settings |
+| HIGH | Opus, Neon at high | open approaches, security, migrations, concurrency, reviews, larger builds |
+| MEDIUM | Sonnet, DeepSeek, Grok, Hydrogen | smaller settled specs and fixes, independent QA |
+| LOW | Haiku at xhigh | clerk and runner work: publish loops, trials, board upkeep |
 | Reviewer | any seat but the builder, another model family where possible | read-only review; answers the conduct questions |
 
 A seat's rung lives in the lineup's `rungs` key, not here: where this table and the lineup differ,
