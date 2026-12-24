@@ -1092,13 +1092,12 @@ def test_up_reads_the_workspaces_with_the_apps_own_cmux_when_an_older_one_is_fir
     assert json.loads(orchestra.cmux("tree", "--json"))["windows"]
 
 
-def test_up_records_a_new_workspace_in_the_roster_before_the_tabs_settle(env, monkeypatch, capsys):
+def test_up_records_a_new_workspace_in_the_roster_before_the_tabs_settle(env, own_sleep, capsys):
     """Until the roster names a workspace's id, another run's watcher can take it by its title, so
     up records it right after creating it, before read_back first waits."""
     seen: list[list[str | None]] = []
-    monkeypatch.setattr(
-        orchestra.time,
-        "sleep",
+    own_sleep(
+        orchestra,
         lambda _s: seen.append(
             [json.loads(p.read_text()).get("workspace_id") for p in env["runs"].glob("*/agents.json")]
         ),
