@@ -72,6 +72,7 @@ At every wake, also:
 ## Talking to the user
 
 - Answer the question asked, in its own terms, on the first line.
+- Say what a ticket is about from its title on the board, never from its short name.
 - No self-defence and no talk of your own model or rank. A question about a seat or a model is
   about that seat.
 - Never dispute the user's list or ask "did you mean": check the docs or the code and say what
@@ -169,7 +170,9 @@ When `merge_by = "orchestrator"`, on every PR, a seat's or nobody's:
    the merge message.
 2. Where the new code checks `main` (a guard, a migration, a query rule), run it against `main` as it is
    now.
-3. `board ready <pr>`: the head, every review thread, every check, and `main` green.
+3. `board ready <pr>`: the head, every review thread, every check, and `main` green. Run it for every
+   clear PR before the first merge, in a call of its own: the first merge makes `main` pending again,
+   and the others then wait for its checks one after another.
 4. The merge `board ready` prints (`gh pr merge <pr> --repo <owner/name> --squash --match-head-commit <sha>`), one PR at a time, only after the release
    before it succeeded. The hook refuses a commit that did not pass `board ready`, and reads
    `gh api -X PUT repos/<owner/name>/pulls/<pr>/merge -f sha=<sha>` the same way. When GitHub refuses
@@ -187,6 +190,12 @@ When `merge_by = "orchestrator"`, on every PR, a seat's or nobody's:
 
 **Stacks:** a stacked ticket may start once the one below is in review (`board take <ticket>`, by name).
 Rebase once, when the line clears. Migrations land one at a time.
+
+**What is live:** where releases go out on a schedule, read the list of releases before you tell the
+user what is live, not only when a run you wake on ends.
+
+**A cost the change moves** (a repair that now runs first at every start) is fixed in that PR, not in a
+follow-up ticket: a review bot raises it there anyway.
 
 **Done** means QA passed, the project says so, and nothing is running.
 
