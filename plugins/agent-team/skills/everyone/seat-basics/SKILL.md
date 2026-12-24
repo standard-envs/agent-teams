@@ -53,6 +53,8 @@ moment (plan ready, blocked, PR open, done), never with progress.
 - An unquoted glob with no match stops zsh: quote it.
 - There is no `sha256sum`: use `shasum -a 256`.
 - Read a backgrounded command by its own exit code, never through `; echo` or `| tail`.
+- Where `rm`, `cp` or `mv` is an alias that asks first, the command waits until its time limit
+  (2026-12-24: 600 s). Write `command rm -f`, `command cp -f`, `command mv -f`.
 
 ## Worktrees
 
@@ -62,6 +64,8 @@ moment (plan ready, blocked, PR open, done), never with progress.
   (2026-12-09: 106 bytes against macOS's 104-byte socket path limit).
 - Never link `node_modules`, a virtualenv or a build folder into the main checkout or another
   worktree; install each package's dependencies in your own.
+- Install what the repo's push hook needs in a new worktree when you make it, not at the push
+  (2026-12-24: first pushes failed on a missing parser).
 - A worktree named on your ticket holds someone's unfinished work: read its `git status` and
   `git log origin/main..` first.
 - Build output, caches, downloads and throwaway venvs go in `$TEAM_RUN/scratch/$TEAM_SEAT/` or your
@@ -77,7 +81,10 @@ moment (plan ready, blocked, PR open, done), never with progress.
   edit is a rubric deduction (`untested-claim`).
 - A claim about a run names that run, made after your last edit: its `board ran` row, or the command
   and its exit code. Never pipe `board ran` through `tail` or `cut`; report its last line as it is.
-- A claim that something is absent names its command and scope.
+- A claim that something is absent names its command and scope, and its filter was first shown to match
+  a made-up line of the exact text: a filter that matches nothing also finds nothing.
+- Start the real run with `board ran <ticket> <command>`: it takes the command, never a sentence about
+  it, and a run made without it leaves no row and has to be made again.
 - Say what you ran, with its output, and list what you did not run as not verified.
 - Delivery is proved by the `team` command's state, never by another pane's text.
 - Read the failing assertion before you call a red a regression.
@@ -104,6 +111,10 @@ moment (plan ready, blocked, PR open, done), never with progress.
 Only cmux's: its browser (`cmux browser --help`) and its computer use (the `cmux-cua` tools). Never the
 user's own browsers, and never your CLI's own browser or computer-use tools. When cmux's browser is
 busy, wait for it and say so; the guard refuses your CLI's own browser tools.
+
+A script that starts its own headless Chrome (a timing run, a page walk) uses `--remote-debugging-port=0`
+and reads the port from `DevToolsActivePort` in its profile folder: on a fixed port, one attached to
+another seat's Chrome (2026-12-24). It stops its Chrome by its own pid, with a time limit.
 
 ## Waiting on a long command
 

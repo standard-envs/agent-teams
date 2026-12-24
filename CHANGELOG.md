@@ -4,6 +4,7 @@ All notable changes to the plugins in this repository. Versions are per plugin.
 
 ## Unreleased
 
+- agent-team: `seat-basics`, `orchestrator-loop` and `wind-down` take in the lessons of a two-day server run: `command rm -f` where `rm` asks first, the push hook's tools installed with the worktree, a filter shown to match before "none" is claimed, `board ran` around the real run, a free debug port for a headless Chrome, `board ready` on every clear PR before the first merge, and the list of releases read before saying what is live.
 - agent-team: a local review whose reviewer fails (a usage limit, say) leaves a `local review failed` note on the ticket and tells the orchestrator, and a mistake checker that gets no answer tells the orchestrator once, until an answer comes. seat-basics says how a no-repo ticket records a run, and wind-down where a Linear run's handoffs go.
 - agent-team and issue-lanes: a headless Claude (`claude -p`) that a seat's script starts is no longer taken for the seat: it gets no seat, ticket, skills, warnings or second AI, and is not saved as the seat's session. The hook's refusals and the hiding of secrets still apply to it.
 - agent-team and issue-lanes: a merge through `gh api` (`-X PUT repos/OWNER/NAME/pulls/N/merge`) needs a passing `board ready` at its `sha`, as `gh pr merge` does, and a merge through `gh api graphql` is refused. 77 PRs of one run were merged that way, at least 11 of them unchecked.
