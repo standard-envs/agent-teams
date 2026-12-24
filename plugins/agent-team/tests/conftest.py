@@ -12,8 +12,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -60,6 +62,18 @@ def no_real_github(monkeypatch):
 def no_headless_claude(monkeypatch):
     """A suite run by `claude -p` inherits its entrypoint, which hooks/calls.py reads: a test that wants it sets it."""
     monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
+
+
+@pytest.fixture
+def own_sleep(monkeypatch):
+    """Replace the sleep of one script, not of every module: `subprocess` sleeps on the same `time`
+    while a command it gave a timeout is slow to end, so on a busy machine a test that counts sleeps
+    or raises at the first one met that wait instead."""
+
+    def replace(script, sleep):
+        monkeypatch.setattr(script, "time", SimpleNamespace(**{**vars(time), "sleep": sleep}))
+
+    return replace
 
 
 @pytest.fixture(scope="session")

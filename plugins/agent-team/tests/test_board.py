@@ -1451,7 +1451,9 @@ def test_watch_outlives_a_postgres_outage(tmp_path, monkeypatch, pg_dsn, capsys)
     assert set(store.store_for(r).roster_data()["agents"]) == {"orchestrator", "agent1"}
 
 
-def test_watch_outlives_a_postgres_outage_at_the_roster_read(tmp_path, monkeypatch, pg_dsn, capsys):
+def test_watch_outlives_a_postgres_outage_at_the_roster_read(
+    tmp_path, monkeypatch, pg_dsn, capsys, own_sleep
+):
     import pg
     import store
 
@@ -1470,7 +1472,7 @@ def test_watch_outlives_a_postgres_outage_at_the_roster_read(tmp_path, monkeypat
 
     monkeypatch.setattr(board, "roster_file", flaky)
     slept: list[float] = []
-    monkeypatch.setattr(board.time, "sleep", slept.append)
+    own_sleep(board, slept.append)
     # two polls: the one Postgres refused, then one that syncs; the run "goes" after the second
     monkeypatch.setattr(type(r), "is_dir", lambda self: len(slept) < 2 if self == r else True)
     assert b(r, "watch", "--every", "0") == 0
@@ -1605,33 +1607,32 @@ class Polled(Exception):
     """The watcher went back to sleep: it did not end."""
 
 
-def end_at_sleep(monkeypatch):
+@pytest.fixture
+def end_at_sleep(own_sleep):
     def sleep(seconds):
         raise Polled()
 
-    monkeypatch.setattr(board.time, "sleep", sleep)
+    own_sleep(board, sleep)
 
 
 def test_a_watcher_ends_when_another_run_owns_the_workspace_with_its_title(
-    run, monkeypatch, capsys
+    run, monkeypatch, capsys, end_at_sleep
 ):
     data = {**ROSTER, "workspace_id": "ID-OLD", "workspace_title": "Mac Orchestra"}
     (run / "agents.json").write_text(json.dumps(data))
     second_run(run, "newer", "ID-NEW")
     live(run, monkeypatch, {"orchestrator": "surface:7", "agent9": "surface:8"}, wid="ID-NEW")
-    end_at_sleep(monkeypatch)
     before = (run / "agents.json").read_text()
     assert b(run, "watch") == 0  # returns; a watcher that kept polling would raise Polled
     assert (run / "agents.json").read_text() == before
     assert "another run" in capsys.readouterr().out
 
 
-def test_a_watcher_whose_workspace_is_only_closed_keeps_watching(run, monkeypatch):
+def test_a_watcher_whose_workspace_is_only_closed_keeps_watching(run, monkeypatch, end_at_sleep):
     data = {**ROSTER, "workspace_id": "ID-OLD", "workspace_title": "Mac Orchestra"}
     (run / "agents.json").write_text(json.dumps(data))
     second_run(run, "newer", "ID-NEW")
     live(run, monkeypatch, {"x": "surface:1"}, title="Some other team", wid="ID-NEW")
-    end_at_sleep(monkeypatch)
     with pytest.raises(Polled):
         b(run, "watch")
 

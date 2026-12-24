@@ -227,7 +227,7 @@ def test_the_minder_looks_again_at_once_when_nudged_even_mid_pass(run, monkeypat
     assert not t.is_alive()
 
 
-def test_a_minder_that_cannot_make_its_pipe_says_so_and_looks_every_minute(run, monkeypatch):
+def test_a_minder_that_cannot_make_its_pipe_says_so_and_looks_every_minute(run, monkeypatch, own_sleep):
     nudge.fifo_path(run, "minder").mkdir(parents=True)  # the run folder cannot hold the pipe there
     said, slept, passes = [], [], [0]
 
@@ -240,7 +240,7 @@ def test_a_minder_that_cannot_make_its_pipe_says_so_and_looks_every_minute(run, 
     monkeypatch.setattr(minder, "quiet", lambda r, only=None: set())
     monkeypatch.setattr(minder, "next_wait", lambda *a, **k: 600.0)
     monkeypatch.setattr(minder, "complain", said.append)
-    monkeypatch.setattr(minder.time, "sleep", slept.append)
+    own_sleep(minder, slept.append)
     monkeypatch.setattr(minder.board, "live_reading", over)
     assert minder.main(["--run", str(run)]) == 0
     assert len(said) == 1 and "no wake pipe" in said[0]
