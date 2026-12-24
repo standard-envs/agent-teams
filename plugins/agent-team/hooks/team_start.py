@@ -3,7 +3,8 @@
 it tells the session which seat it is, who leads, which skills to read before it changes anything,
 which ticket it is on, and what the team has got wrong before: a session that was cleared or
 compacted has forgotten. A resumed or compacted one read its skills already, so it gets the rules
-the second AI counts instead. Anywhere else it says nothing. Grok does not pass on what this hook
+the second AI counts instead. Anywhere else it says nothing, nor to a headless Claude a seat's script
+started, which is no seat and is not recorded as one (calls.headless). Grok does not pass on what this hook
 says, so team_after.py tells a Grok seat at its first tool call."""
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ def counted() -> str:
 def main() -> int:
     call = calls.read()
     run, seat = os.environ.get("TEAM_RUN"), os.environ.get("TEAM_SEAT")
-    if call is None or not run or not seat:
+    if call is None or call.child or not run or not seat:
         return 0
     # Codex's memory writer runs in the seat's process, so its hooks see the seat's environment, and
     # keeps no file: a codex session that names none is not the seat's conversation

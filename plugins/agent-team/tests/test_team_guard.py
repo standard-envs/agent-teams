@@ -178,6 +178,14 @@ def test_a_search_of_a_worktree_is_not(run, checkout, command):
     assert guard(bash(command, str(checkout / ".worktrees" / "wt")), run) is None
 
 
+def test_a_search_refused_for_the_worktrees_in_a_checkout_says_what_to_use(run, checkout):
+    for command in (f"grep -rn x {checkout}", f"find {checkout} -name x"):
+        why = guard(bash(command), run)["permissionDecisionReason"]
+        assert "it holds worktrees" in why and "`rg` or `git grep`" in why
+    why = guard(bash("grep -rn x ~"), run)["permissionDecisionReason"]
+    assert "Search your worktree, or a folder you name" in why and "worktrees" not in why
+
+
 def test_nor_may_the_search_tools(run, checkout):
     for tool in ("Grep", "Glob"):
         call = {"tool_name": tool, "cwd": str(checkout), "tool_input": {"pattern": "x"}}
@@ -625,10 +633,17 @@ def test_a_seat_held_for_its_skills_is_told_one_literal_path_a_read(run):
     assert "one literal path per read" in team_guard.held(run, "agent2", "s1")
 
 
+def test_a_stopped_seats_refusal_prints_the_release_whole(run):
+    assert board.main(["--run", str(run), "hold", "agent2", "wait", "--seat", "orchestrator"]) == 0
+    got = guard_as(bash("git commit -m x"), run, "agent2")
+    assert '`board release agent2 "<why>"`' in got["permissionDecisionReason"]
+
+
 @pytest.mark.parametrize("command", [
     "gh pr diff 7 --repo o/r", "git diff origin/main", "git -C wt show abc123",
     "git show HEAD:README.md HEAD",  # the file, and the whole commit after it
     "git show :/fix",  # the newest commit whose message matches
+    "git diff -Sneedle origin/main", "git diff -spam",
 ])  # fmt: skip
 def test_the_orchestrator_seat_never_reads_a_whole_diff(run, command):
     got = guard_as(bash(command), run, "orchestrator")
@@ -637,6 +652,7 @@ def test_the_orchestrator_seat_never_reads_a_whole_diff(run, command):
 
 @pytest.mark.parametrize("command", [
     "gh pr diff 7 --name-only", "git diff --stat origin/main", "git diff origin/main -- a.py", "git show abc123:a.py",
+    "git diff --numstat origin/main", "git diff --quiet origin/main", "git show -s abc123", "git show --no-patch abc123",
 ])  # fmt: skip
 def test_the_orchestrator_seat_reads_a_diff_stat_or_one_file(run, command):
     assert guard_as(bash(command), run, "orchestrator") is None, command

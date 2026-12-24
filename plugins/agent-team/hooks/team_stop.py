@@ -16,6 +16,9 @@ With --failure (the StopFailure hook: a turn ended on an account, auth or API er
 orchestrator which seat stopped and why, and never keeps the seat going. A message that does not land
 is left on the board, and the minder sends it again until it does.
 
+A headless Claude that a seat's script started is not the seat (calls.headless): it is not checked, kept
+going or reported.
+
 Either way it nudges the minder (scripts/nudge.py), which looks again at once.
 """
 
@@ -89,6 +92,8 @@ def failed(seat: str, run: Path) -> int:
     except ValueError:
         raw = {}
     raw = raw if isinstance(raw, dict) else {}
+    if calls.headless(str(raw.get("transcript_path") or "")):
+        return 0
     kind = str(raw.get("error") or raw.get("error_type") or "error")
     said = str(raw.get("error_details") or raw.get("error_message") or raw.get("last_assistant_message") or "")
     if seat == "orchestrator":
@@ -138,12 +143,14 @@ def unfinished(run: Path, seat: str) -> str | None:
 
 
 def idle(run: Path) -> str | None:
-    """The board's free-seats line ("agent2, agent3 free, 2 tickets ready"); None when there is none
-    or the orchestrator is held."""
+    """The board's free-seats line and the ready tickets ("agent2, agent3 free, 2 tickets
+    ready: T4, T9"); None when there is none or the orchestrator is held."""
     events = board.read_events(run)[0]
     if "orchestrator" in board.holds_now(run, events):
         return None
-    return next((text for kind, text, _ in board.alerts(board.board_view(run, events)) if kind == "free"), None)
+    view = board.board_view(run, events)
+    line = next((text for kind, text, _ in board.alerts(view) if kind == "free"), None)
+    return line and f"{line}: {', '.join(t['id'] for t in view['cols']['ready'])}"
 
 
 def main() -> int:
@@ -159,7 +166,7 @@ def turn_end(run: str | None, seat: str | None) -> int:
     if "--failure" in sys.argv[1:]:
         return failed(seat, Path(run)) if run and seat else 0
     call = calls.read()
-    if call is None or not run or not seat:
+    if call is None or call.child or not run or not seat:
         return 0
     os.environ.setdefault("BOARD_LOCK_WAIT", "10")  # inside the hook's own time limit
     check(Path(run), seat, call)
@@ -177,14 +184,15 @@ def turn_end(run: str | None, seat: str | None) -> int:
     if not todo:
         last.unlink(missing_ok=True)
         return 0
+    said = todo.partition(":")[0] if seat == "orchestrator" else todo  # a changed ticket id alone is no news
     try:
-        if last.read_text() == todo:  # said once already: the seat chose to stop on it
+        if last.read_text() == said:  # said once already: the seat chose to stop on it
             return 0
     except OSError:
         pass
     try:
         last.parent.mkdir(exist_ok=True)
-        last.write_text(todo)
+        last.write_text(said)
     except OSError:
         pass
     if seat == "orchestrator":

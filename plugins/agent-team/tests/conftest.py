@@ -56,6 +56,12 @@ def no_real_github(monkeypatch):
     monkeypatch.setattr(board, "tell_orchestrator", lambda run, seat, text: None)
 
 
+@pytest.fixture(autouse=True)
+def no_headless_claude(monkeypatch):
+    """A suite run by `claude -p` inherits its entrypoint, which hooks/calls.py reads: a test that wants it sets it."""
+    monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
+
+
 @pytest.fixture(scope="session")
 def pg_cluster():
     bindir = pg_bin()

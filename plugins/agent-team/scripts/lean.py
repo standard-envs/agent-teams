@@ -293,6 +293,13 @@ def pi(argv: list[str], at: int, env: dict[str, str], home: Path) -> None:
     seat_home(env, home, "pi")
 
 
+def linear_login(agent: Path) -> bool:
+    """Whether pi's agent folder holds a Linear sign-in. pi keys each by the server's name and address, an
+    older pi by the address alone, and saves its tokens once you are signed in."""
+    states = proxy.own_json(agent / "mcp-auth.json")
+    return any(k.rpartition("|")[2] == LINEAR and isinstance(v, dict) and v.get("tokens") for k, v in states.items())
+
+
 # How each CLI a roster can start goes lean: each changes argv and env in place
 ROUTES = {"claude": claude, "codex": codex, "agy": agy, "cursor-agent": grok, "pi": pi}
 
@@ -313,6 +320,9 @@ def main(argv: list[str]) -> None:
             if said:
                 why += f": {said.decode(errors='replace').strip()}"
     print(f"lean: {'your own setup: ' + why if why else 'the team plugin and Linear alone'}", file=sys.stderr)
+    if not why and Path(cmd[at]).name == "pi" and not linear_login(Path(env["PI_CODING_AGENT_DIR"])):
+        print(f"lean: pi is not signed in to Linear: run `pi mcp add linear --url {LINEAR}`, then "
+              "`pi mcp login linear`, once on this machine", file=sys.stderr)  # fmt: skip
     if why:
         cmd, env = list(argv), dict(os.environ)
     os.execvpe(cmd[0], cmd, env)

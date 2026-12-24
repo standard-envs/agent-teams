@@ -4,9 +4,9 @@ that starts other agents.
 
   review.py [--run RUN_DIR] [--seat SEAT] TICKET [--base REF] [--again WHY]
 
-It diffs the ticket's worktree against the merge base with --base (default origin/main), records a
-`local review` note on the board, and runs `claude -p --model sonnet` on the diff, outside the
-team's hooks (no TEAM_RUN or TEAM_SEAT), with only the tools that read files and no MCP server: the
+It diffs the ticket's worktree against the merge base with --base (default: the ticket's base branch,
+else the repo's default branch, board.default_base), records a `local review` note on the board, and
+runs `claude -p --model sonnet` on the diff, outside the team's hooks (no TEAM_RUN or TEAM_SEAT), with only the tools that read files and no MCP server: the
 diff is untrusted text, so the reviewer reads, and never runs a command or acts as the seat. The review prints to stdout. A ticket gets one local review: a
 rebase does not call for another. When the code changed after the review, --again WHY runs one more
 and records why. After that, CI and the review bots on GitHub review each push.
@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--run")
     p.add_argument("--seat")
     p.add_argument("ticket")
-    p.add_argument("--base", default="origin/main")
+    p.add_argument("--base")
     p.add_argument(
         "--again", metavar="WHY", help="the code changed since the last review"
     )
@@ -109,11 +109,12 @@ def main(argv: list[str] | None = None) -> int:
         wt = board.workdir(t)
         if not wt:
             raise board.BoardError(f"{t['id']} has no worktree on this machine")
-        diff = board.git(wt, "diff", "--merge-base", args.base)
+        base = board.default_base(wt, t) if args.base is None else args.base
+        diff = board.git(wt, "diff", "--merge-base", base)
         if diff is None:
-            raise board.BoardError(f"git could not diff {wt} against {args.base}")
+            raise board.BoardError(f"git could not diff {wt} against {base}")
         if not diff.strip():
-            raise board.BoardError(f"{t['id']} has no changes against {args.base}")
+            raise board.BoardError(f"{t['id']} has no changes against {base}")
         why = board.one_line(args.again, "why") if args.again else None
         command = review_command(run, seat)
         by = "the run's review_command" if command else MODEL

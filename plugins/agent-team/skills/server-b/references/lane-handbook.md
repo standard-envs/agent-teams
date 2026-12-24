@@ -18,9 +18,7 @@ Read this before your first task. Each line here was a failed call in an earlier
 
 - `team assign` clears a seat's session; don't use it while that seat has a running job. Message the seat and let it `board take`.
 - `board block` locks a ticket until the orchestrator reopens it; send questions by message instead.
-- `board` and `team` are the absolute paths the brief gives you. Don't search for them; there may be
-  more than one copy on the machine, and only the brief's is current. A shell variable holding that
-  path (`B=...; $B show`) is the same mistake: write the path out every time.
+- Type `board` and `team` by name: they are on PATH in your tab. Never put them in a variable.
 - Pass the run as the full folder path (`--run <run folder>`), never the bare run id, or rely on
   `TEAM_RUN` in a launcher seat.
 - Board notes, answers and handoffs are capped at 300 characters. Longer text goes in a file under

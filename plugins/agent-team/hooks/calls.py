@@ -43,6 +43,15 @@ class Call:
     agy: bool = False  # Antigravity, which takes its own answers
     grok: bool = False  # Grok, which reads only a tool call's hooks for what to tell the model
     source: str = ""  # why a session starts: startup, resume, clear or compact; "" when the CLI does not say
+    child: bool = False  # from a headless Claude that a seat's script started, not from the seat (headless)
+
+
+def headless(transcript: str) -> bool:
+    """Whether a hook call comes from a headless Claude (`claude -p`, the SDK), which inherits TEAM_RUN and
+    TEAM_SEAT from the seat whose script started it. Both tests are needed: Claude Code sets the variable
+    itself, over an inherited value, but another CLI's seat can inherit it from the terminal it was started
+    in, and only Claude Code saves its sessions under .claude."""
+    return os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-") and ".claude" in Path(transcript).parts
 
 
 def read() -> Call | None:
@@ -77,6 +86,7 @@ def read() -> Call | None:
         agy=agy,
         source=str(raw.get("source") or ""),
         grok="toolResult" in raw,  # Grok's other name for tool_response, which only Grok sends
+        child=headless(str(saved)),
     )
 
 

@@ -306,6 +306,25 @@ def test_pi_gets_lean_settings_linear_and_your_sign_ins_linked(seat):
     assert links_to(agent / "auth.json", yours / "auth.json") and links_to(agent / "models.json", yours / "models.json")
 
 
+@pytest.mark.parametrize(("saved", "signed_in"), [
+    (None, False), ("{}", False), ("not json", False),
+    ({f"mcp__linear|{LINEAR}": {"clientInformation": {"client_id": "own-secret"}}}, False),  # began, never finished
+    ({"mcp__other|https://other.example/mcp": {"tokens": {"access_token": "own-secret"}}}, False),
+    ({f"mcp__linear|{LINEAR}": {"tokens": {"access_token": "own-secret"}}}, True),
+    ({LINEAR: {"tokens": {"access_token": "own-secret"}}}, True),  # as an older pi keys it
+])  # fmt: skip
+def test_a_pi_seat_with_no_linear_sign_in_says_so_and_starts(seat, saved, signed_in):
+    if saved is not None:
+        text = saved if isinstance(saved, str) else json.dumps(saved)
+        (seat["home"] / ".pi/agent/mcp-auth.json").write_text(text)
+    got, err = started(seat, "pi", "--model", "deepseek/m")
+    first, *rest = err.splitlines()
+    assert got["argv"] == ["--model", "deepseek/m"] and first == "lean: the team plugin and Linear alone"
+    assert len(rest) == (not signed_in) and "own-secret" not in err
+    if rest:
+        assert rest[0].startswith("lean: pi is not signed in to Linear") and "`pi mcp login linear`" in rest[0]
+
+
 @pytest.mark.parametrize("cli,folder", [("codex", ".codex/skills"), ("pi", ".pi/agent/skills")])
 def test_the_team_skills_an_older_lean_linked_in_a_clis_own_folder_go(seat, cli, folder):
     old = seat["mine"] / folder / "seat-basics"

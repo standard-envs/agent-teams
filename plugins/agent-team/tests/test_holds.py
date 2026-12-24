@@ -158,6 +158,9 @@ def test_a_seat_with_no_ticket_is_not_held_and_the_orchestrator_reads_its_own(ru
         ("cd a && git -C b push", True),
         ("gh pr create --fill", True),
         ("gh pr merge 7 --squash", True),
+        ("gh api -X PUT repos/o/r/pulls/7/merge -f sha=abc", True),
+        ("gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'", True),
+        ("gh api repos/o/r/pulls/7/merge", False),
         ("/x/bin/team assign agent1 T1", True),
         ("python3 /x/team.py assign agent1 T1", True),
         ("git --no-pager push", True),
@@ -667,13 +670,44 @@ def test_a_slow_github_lets_the_seat_stop_inside_the_hooks_time(run, heard, monk
         # gh merges the PR its URL names, whatever --repo says
         ("gh pr merge https://github.com/o/r/pull/7 --repo other/x --match-head-commit abc", True),
         ("gh pr merge --repo o/r https://github.com/other/x/pull/7 --match-head-commit abc", False),
+        # the same merge through the API: each spelling of the method and the field, in any order
+        ("gh api -X PUT repos/o/r/pulls/7/merge -f sha=abc", True),
+        ("gh api -XPUT repos/o/r/pulls/7/merge -fsha=abc", True),
+        ("gh api --method PUT repos/o/r/pulls/7/merge -F sha=abc", True),
+        ("gh api --method=put --raw-field sha=abc -f merge_method=squash repos/O/R/pulls/7/merge", True),
+        ("gh api repos/o/r/pulls/7/merge --field=sha=abc -iX PUT", True),
+        ("gh api repos/o/r/pulls/7/merge -Fsha=abc -X=PUT --jq .sha", True),
+        ("gh -X PUT api /repos/o/r/pulls/7/merge --field sha=abc", True),
+        ("gh api -X PUT https://api.github.com/repos/o/r/pulls/7/merge --raw-field=sha=abc", True),
+        ("gh api -X PUT https://api.github.com/repos/o/r/pulls/7/merge -f sha=other", False),
+        ("gh api -X PUT /repos/other/x/pulls/7/merge -f sha=abc", False),
+        ("gh api -X PUT repos/o/r/pulls/8/merge -f sha=abc", False),
+        ("gh api -X PUT repos/o/r/pulls/7/merge", False),
+        ("gh api -XPUT repos/o/r/pulls/7/merge -f merge_method=squash", False),
+        ("gh api --method=PUT 'repos/o/r/pulls/7/merge?sha=abc'", False),
+        ("gh api -X PUT repos/o/r/pulls/7/merge -H sha=abc", False),  # a header, not a field
+        ("gh api -X PUT repos/o/r/pulls/7/merge --input body.json -f sha=abc", False),  # the body is the file
+        ("gh api -X PUT repos/$REPO/pulls/7/merge -f sha=abc", False),
+        ("gh api -X PUT repos/{owner}/{repo}/pulls/7/merge -f sha=abc", False),
+        ("gh api -X PUT repos/o/r/pulls/$N/merge -f sha=abc", False),
+        ('gh api -X PUT repos/o/r/pulls/7/merge -f sha="$SHA"', False),
+        ('gh api -X "$METHOD" repos/o/r/pulls/7/merge', False),
+        ("cd x && gh api -X PUT repos/o/r/pulls/7/merge", False),
+        ("gh api repos/o/r/pulls/7/merge", True),  # asks whether it is merged
+        ("gh api -X GET repos/o/r/pulls/7/merge", True),
+        ("gh api -X PUT repos/o/r/pulls/7/merge-notes", True),
+        ("gh api -X PUT repos/o/r/pulls/7/update-branch", True),
+        ("gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'", False),
+        ("Q='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'; gh api graphql -f query=\"$Q\"", False),
+        ("gh api graphql -F query=@- <<'EOF'\nmutation { mergePullRequest(input: {}) { clientMutationId } }\nEOF", False),
+        ("gh api graphql -f query='{ viewer { login } }'", True),
     ],
 )
 def test_a_merge_needs_a_passing_ready_at_the_head_it_merges(run, hook, monkeypatch, command, passes):
     board.change(run, lambda _: [board.event("orchestrator", "ready", board.NO_TICKET, pr=7, head="abc", repo="o/r")])
     (run / "x").mkdir()
     why = hook("agent1", "Bash", command=command)
-    assert (why is None) is passes and (passes or "board ready" in why)
+    assert (why is None) is passes and (passes or "in its own command, after `board ready` has passed" in why)
 
 
 def test_a_merge_waits_on_the_latest_ready_and_on_no_stop(run, hook, monkeypatch):
@@ -749,6 +783,15 @@ BEGIN, BODY = "-----BEGIN PGP PRIVATE " + "KEY BLOCK-----\n", "q1W2" * 20
         ("A_TOKEN=your-own-token-goes-here", "A_TOKEN=your-own-token-goes-here"),
         ("A_TOKEN=$OTHER_TOKEN_NUMBER_1", "A_TOKEN=$OTHER_TOKEN_NUMBER_1"),
         ("redis://:" + "hunter2@h", "redis://:[secret hidden]@h"),
+        ('{"ghcr.io": {"auth": "' + "dXN1cjpw" * 3 + 'MQ=="}}', '{"ghcr.io": {"auth": "[secret hidden]"}}'),
+        ('{\\"auth\\":\\"' + "dXN1cjpw" * 3 + '\\"}', '{\\"auth\\":\\"[secret hidden]\\"}'),  # JSON inside JSON
+        ('"identitytoken" : "' + "a1B2" * 5 + '"', '"identitytoken" : "[secret hidden]"'),  # the shortest
+        ('"registrytoken": "' + "a1B+/2" * 9, '"registrytoken": "[secret hidden]'),  # cut off
+        ('"identitytoken": "' + ".".join(["eyJ" + "a1B2" * 5] * 2 + ["q1W2" * 5]) + '"', '"identitytoken": "[secret hidden]"'),
+        ('"auth": "a1B2a1B2"', '"auth": "a1B2a1B2"'),
+        ('"auth": "none"', '"auth": "none"'),
+        ('"auth": "oauth2-client-credentials-v1"', '"auth": "oauth2-client-credentials-v1"'),
+        ('"author": "' + "a1B2" * 6 + '"', '"author": "' + "a1B2" * 6 + '"'),
     ],
 )
 def test_keys_and_passwords_in_other_shapes_are_hidden(text, left):
@@ -849,6 +892,23 @@ def test_shipping_something_starts_the_second_ai(run, heard, monkeypatch):
     for command in ("git push", "git status"):
         heard(team_after.main, {"session_id": command, "tool_name": "Bash", "tool_input": {"command": command}})
     assert checked == ["git push"]
+
+
+def test_a_headless_claude_a_seats_script_started_is_refused_the_same_and_starts_no_check(run, heard, monkeypatch, tmp_path):
+    checked = []
+    monkeypatch.setattr(team_after, "check", lambda run, seat, call: checked.append(call.session))
+    saved = tmp_path / ".claude" / "projects" / "p" / "s1.jsonl"
+    for entry, checks in (("sdk-cli", []), ("cli", ["s1"])):
+        monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entry)
+
+        def bash(command: str) -> dict:
+            return {"session_id": "s1", "transcript_path": str(saved), "tool_name": "Bash", "cwd": str(run),
+                    "tool_input": {"command": command}, "tool_response": {"stdout": KEY}}  # fmt: skip
+
+        for command in ("git push --force origin main", "gh api -X PUT repos/o/r/pulls/7/merge -f sha=abc"):
+            assert heard(team_guard.main, bash(command))["hookSpecificOutput"]["permissionDecision"] == "deny"
+        out = heard(team_after.main, bash("git commit -m x"))["hookSpecificOutput"]
+        assert out["updatedToolOutput"] == {"stdout": "[secret hidden]"} and checked == checks
 
 
 # -------------------------------------------------------------------------------- the second AI

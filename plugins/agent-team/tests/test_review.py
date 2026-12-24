@@ -8,10 +8,13 @@ import stat
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import board
 import review
+from test_board_rules import on_master
 
 FIXTURE = Path(__file__).parent / "fixtures" / "team-agents.json"
 # Saves what it was given on stdin, as `claude -p` reads the prompt.
@@ -119,3 +122,26 @@ def test_a_failed_review_is_recorded_whatever_the_option_order(tmp_path, monkeyp
         run, told = failing_reviewer(tmp_path / str(n), monkeypatch, "You've hit your weekly limit")
         assert review.main(["--run", str(run), *argv]) == 1
         assert [e["by"] for e in notes(run)] == ["agent1"] and len(told) == 1
+
+
+@pytest.mark.parametrize("argv", [
+    ["--seat", "agent1", "T1"], ["T1", "--seat", "agent1"], ["T1", "--seat", "agent1", "--base", "origin/dev"],
+    ["--base", "origin/dev", "--seat", "agent1", "T1"],
+])  # fmt: skip
+def test_the_review_reads_the_diff_against_the_repos_default_branch_unless_told(tmp_path, monkeypatch, argv):
+    run, real, asked = tmp_path / "run", subprocess.run, []
+    run.mkdir()
+    shutil.copy(FIXTURE, run / "agents.json")
+    monkeypatch.setenv("BOARD_LIVE", "0")
+    repo = str(on_master(tmp_path))
+    assert board.main(["--run", str(run), "--seat", "orchestrator", "add", "x", "--worktree", repo]) == 0
+
+    def ran(cmd, **kw):
+        if "claude" not in cmd:
+            return real(cmd, **kw)
+        asked.append(kw["input"])
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(review.subprocess, "run", ran)
+    assert review.main(["--run", str(run), *argv]) == 0
+    assert "app.py" in asked[0] and ("dev.py" in asked[0]) is ("--base" in argv)

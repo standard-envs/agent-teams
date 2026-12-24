@@ -1842,12 +1842,15 @@ def test_two_prs_from_one_branch_at_its_commit_are_named_not_guessed(run, monkey
     assert "2 open PRs come from fix-a at this commit" in capsys.readouterr().err
 
 
-def test_put_on_a_blocked_ticket_names_reopen(run, capsys):
+def test_put_on_a_blocked_ticket_says_who_reopens_it(run, capsys):
     b(run, "add", "one", "--seat", "user")
     b(run, "take", "T1", "--seat", "agent1")
     b(run, "block", "T1", "stuck", "--seat", "agent1")
     capsys.readouterr()
     assert b(run, "put", "T1", "--pr", "7", "--seat", "agent1") == 1
+    said = capsys.readouterr().err  # a seat's own reopen would be refused
+    assert "the orchestrator reopens it" in said and "team send orchestrator" in said and "board reopen" not in said
+    assert b(run, "put", "T1", "--pr", "7", "--seat", "orchestrator") == 1
     assert '`board reopen T1 "<why>"`' in capsys.readouterr().err
 
 
