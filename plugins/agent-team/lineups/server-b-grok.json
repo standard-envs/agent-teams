@@ -2,6 +2,7 @@
   "lineup": "server-b",
   "host": "server-b with Grok 4.7 (cursor-agent, high effort) as its orchestrator in place of the roster's own: the same team, sessions, board port and record, so it runs instead of lineups/server-b.json, never beside it. Start it with AGENT_TEAM_SERVER_LINEUP pointing here.",
   "roster": "server-roster.json",
+  "without": ["astra", "terra", "luna"],
   "orchestrator": "grok",
   "seat": "agent",
   "sessions": "b-",
@@ -12,9 +13,9 @@
   "host_repo": "~/Projects/agent-teams",
   "host_lineup": "~/Projects/agent-teams/plugins/agent-team/lineups/server-b-grok.json",
   "rungs": {
-    "XHIGH": ["opus", "neon", "astra"],
-    "HIGH": ["opus", "neon", "astra"],
-    "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "hydrogen"],
-    "LOW": ["haiku", "luna"]
+    "XHIGH": ["opus", "neon"],
+    "HIGH": ["opus", "neon"],
+    "MEDIUM": ["sonnet", "deepseek", "grok", "hydrogen"],
+    "LOW": ["haiku"]
   }
 }

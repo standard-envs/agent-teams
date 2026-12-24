@@ -2,6 +2,7 @@
   "lineup": "server-b",
   "host": "a second team on the same Linux server, beside lineups/server.json: its own tmux sessions (b-orchestrator, ..., b-board), board port, run folders and record. Start it with AGENT_TEAM_SERVER_LINEUP pointing here.",
   "roster": "server-roster.json",
+  "without": ["astra", "terra", "luna"],
   "seat": "agent",
   "sessions": "b-",
   "workspace": "Orchestra B",
@@ -11,9 +12,9 @@
   "host_repo": "~/Projects/agent-teams",
   "host_lineup": "~/Projects/agent-teams/plugins/agent-team/lineups/server-b.json",
   "rungs": {
-    "XHIGH": ["opus", "neon", "astra"],
-    "HIGH": ["opus", "neon", "astra"],
-    "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "hydrogen"],
-    "LOW": ["haiku", "luna"]
+    "XHIGH": ["opus", "neon"],
+    "HIGH": ["opus", "neon"],
+    "MEDIUM": ["sonnet", "deepseek", "grok", "hydrogen"],
+    "LOW": ["haiku"]
   }
 }
