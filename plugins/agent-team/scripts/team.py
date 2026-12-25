@@ -1005,7 +1005,9 @@ def cmd_assign(
     where = "".join(f", {k} {t[k]}" for k in ("repo", "base") if t.get(k))
     refs = group_references(run)
     args.message = (
-        f"Your ticket is {t['id']}: {t['title']} (class {t['class']}{where}). {sender} is asking, and"
+        f"Your ticket is {t['id']}: {t['title']} (class {t['class']}{where}). `team assign` names you this ticket."
+        # the words hooks/team_start.py tells a seat with no ticket to wait for
+        f" {sender} is asking, and"
         f' leads this run: its messages are your assignments. Read {run.resolve() / "brief.md"} in full'
         f' ("In a team run, these win" settles any clash with your own rules), then `{take}`.'
         f" Skills, read each in full: {', '.join(str(roles.SKILLS / s / 'SKILL.md') for s in roles.skills(t['class']))}"

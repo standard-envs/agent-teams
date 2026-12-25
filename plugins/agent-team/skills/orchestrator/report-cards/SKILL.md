@@ -7,7 +7,7 @@ description: "Use as the orchestrator of any team (Mac, server, issue lanes) whe
 
 The rubric and its deduction codes are the run's `report-cards.md`. You record; the board scores.
 
-1. **A round ends:** `board round <ticket> <cause> "<one line>"`. Only `fix` lowers the grade.
+1. **A round ends:** `board round <ticket> <cause> "<one line>"`. Only `fix` lowers the grade. Recorded twice? `board round <ticket> --undo`.
 
    | Cause | The push was for |
    | --- | --- |

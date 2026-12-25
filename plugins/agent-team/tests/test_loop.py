@@ -121,6 +121,20 @@ def test_only_a_chief_records_a_round_and_only_on_a_ticket_with_a_pr(run, pr, ca
     assert b(run, "round", "T1", "fix", "x", "--seat", "agent2") == 1
 
 
+def test_undo_takes_back_the_last_round_as_an_event_of_its_own(run, pr, capsys):
+    started(run, pr=7)
+    b(run, "round", "T1", "spec", "the spec was wrong", *ORCH)
+    for _ in range(2):  # recorded twice
+        b(run, "round", "T1", "fix", "a missed case", *ORCH)
+    assert b(run, "round", "T1", "--undo", "--seat", "agent2") == 1  # the orchestrator's
+    capsys.readouterr()
+    assert b(run, "round", "T1", "--undo", *ORCH) == 0
+    assert "PR 7 is on round 3 (1 fix, 1 spec)" in capsys.readouterr().out
+    assert [e["op"] for e in board.read_events(run)[0]][-4:] == ["round", "round", "round", "unround"]
+    merged(run, pr, rounds=3)
+    assert tickets(run)["T1"]["points"] == 3
+
+
 def test_a_postgres_run_shows_its_own_grade_apart_from_all_time(tmp_path, pg_dsn, pr, monkeypatch):
     monkeypatch.setenv("BOARD_LIVE", "0")
     monkeypatch.delenv("TEAM_SEAT", raising=False)

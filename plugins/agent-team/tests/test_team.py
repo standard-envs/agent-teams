@@ -1342,6 +1342,17 @@ def test_assign_sends_the_full_title_and_lists_open_marks(env, capsys, ticket):
     assert "mistake 2" not in text and "other" not in text
 
 
+def test_assign_says_the_words_a_seat_with_no_ticket_was_told_to_wait_for(env, ticket):
+    sys.path.insert(0, str(SCRIPTS.parent / "hooks"))
+    import team_start
+
+    rule = team_start.intro(team_start.calls.Call(), str(env.run), "agent1")
+    words = rule.partition("take none, not even one named before now, until ")[2].partition(" you ")[0]
+    assert ticket("add", "fix the page", "--class", "build") == 0
+    assert team(env, "assign", "agent1", "T1") == 0
+    assert words and f"{words} you this ticket" in told(env)
+
+
 def test_assign_names_each_skill_by_its_full_path(env, ticket):
     import roles
 
