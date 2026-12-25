@@ -452,7 +452,7 @@ def test_the_rosters_reasoning_is_what_runs(env, capsys):
         r["orchestrator"]["reasoning"] = "medium"
         seat["opus"]["reasoning"] = "high"
         seat["astra"]["reasoning"] = "low"  # on codex
-        seat["hydrogen"]["reasoning"] = "low"  # on agy: the effort is in the model name
+        seat["helium"]["reasoning"] = "low"  # on agy: the effort is in the model name
 
     assert up(env, lineup=roster_lineup(env, pick)) == 0
     run = Path(capsys.readouterr().out.splitlines()[0])
@@ -460,11 +460,11 @@ def test_the_rosters_reasoning_is_what_runs(env, capsys):
     assert "--model claude-opus-5-6 --effort medium" in by["orchestrator"]
     assert by["agent1"].endswith(f"--model claude-opus-5-6 --effort high --name {run.name}-agent1")
     assert by["agent4"].endswith("--model gpt-6.3-astra -c 'model_reasoning_effort=\"low\"'")
-    assert by["agent7"].endswith("/hooks/antigravity") and " --model gemini-4-hydrogen-low --add-dir " in by["agent7"]
+    assert by["agent7"].endswith("/hooks/antigravity") and " --model gemini-helium-low --add-dir " in by["agent7"]
     roster = json.loads((run / "agents.json").read_text())["agents"]
     assert (roster["agent1"]["reasoning"], roster["agent7"]["model"]) == (
         "high",
-        "gemini-4-hydrogen-low",
+        "gemini-helium-low",
     )
     launched = (run / "lineup.json").read_text()  # the run keeps what ran, nothing to fill
     assert "{model}" not in launched and "{reasoning}" not in launched

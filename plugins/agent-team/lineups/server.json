@@ -8,7 +8,7 @@
   "rungs": {
     "XHIGH": ["opus", "neon", "astra"],
     "HIGH": ["opus", "neon", "astra"],
-    "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "hydrogen"],
+    "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "helium"],
     "LOW": ["haiku", "luna"]
   },
   "ssh_host": "server",
