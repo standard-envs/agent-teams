@@ -1496,6 +1496,31 @@ def test_needs_attention_is_last_and_counts_its_rows(run):
     assert box[: box.index("</ul>")].count("<li ") == 7
 
 
+def test_what_waits_on_the_person_comes_first_with_its_whole_question(run, capsys):
+    ask = "which of the two accounts pays for the trial? " + "x" * 240
+    b(run, "add", "a", "--seat", "user")
+    b(run, "take", "T1", "--seat", "agent1")
+    b(run, "block", "T1", ask, "--human", "--needs", "money", "--seat", "agent1")
+    capsys.readouterr()
+    assert b(run, "show") == 0
+    for view, mark in ((page(run), "<h2>"), (capsys.readouterr().out, "## ")):
+        top = view[: view.index(f"{mark}Report cards")]
+        assert f"{mark}Waiting on the user" in top and f"{ask} (needs: money)" in top
+        assert view.count(f"{mark}Waiting on the user") == 1  # moved, not repeated among the columns
+
+
+def test_a_note_on_a_ticket_that_waits_on_the_person_keeps_the_question(run, capsys):
+    b(run, "add", "a", "--seat", "user")
+    b(run, "take", "T1", "--seat", "agent1")
+    b(run, "block", "T1", "which account pays?", "--human", "--needs", "money", "--seat", "agent1")
+    assert b(run, "note", "T1", "the research is in", "--seat", "agent1") == 0
+    assert "T1 waits on the user: which account pays? (needs: money)" in page(run)
+    assert "**T1** which account pays? (needs: money)" in board.pick_up_here(run)
+    capsys.readouterr()
+    assert b(run, "show", "T1") == 0
+    assert "note: the research is in" in capsys.readouterr().out
+
+
 def test_the_file_view_has_no_comment_box(run):
     b(run, "add", "one", "--seat", "user")
     html = page(run)

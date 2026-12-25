@@ -20,7 +20,9 @@ approval, and planning blind is a deduction (`no-context`).
    block on an ordinary choice. Flag steps that require the person's own action or explicit
    permission so only the remaining step is deferred, with no seat held.
 6. **What this waits on:** research or a PR that isn't finished means don't plan yet.
-7. **Each changed link or redirect:** name who sees the row, and check that the target admits them.
+7. **Each secret, account, image, job or setting the plan adds:** name what the app's existing
+   features use for the same need, and why that does not do.
+8. **Each changed link or redirect:** name who sees the row, and check that the target admits them.
 
 **While reading:** search first, then read the part you need. Write what you learn in the plan file.
 After a compaction, read the plan and the rulings before any code.

@@ -16,7 +16,7 @@
   board.py [--run RUN_DIR] norun ID WHY
   board.py [--run RUN_DIR] hold SEAT WHY [--mistake N]
   board.py [--run RUN_DIR] release SEAT WHY
-  board.py [--run RUN_DIR] round ID fix|spec|rebase|note|repeat TEXT
+  board.py [--run RUN_DIR] round ID fix|spec|rebase|note|repeat TEXT | --undo
   board.py [--run RUN_DIR] handoff [ID TEXT | --seat SEAT]
   board.py [--run RUN_DIR] outcome ID [--pr N] [--followup-of ID] [--repo OWNER/NAME]
   board.py [--run RUN_DIR] regression ID EVIDENCE
@@ -64,12 +64,14 @@ A ticket is open, taken, review, blocked, waiting (a question for the person) or
   block   puts it back blocked, or waiting on the person with --human; WHY is required. --human
           needs --needs, the reason only the person can settle it (money, access, publish, keys,
           delete, outside); a choice the rules or the evidence settle is the orchestrator's, noted
-          with `board note`. A ticket in review can be blocked too, by the seat that put it there or
+          with `board note`. The question stays until the ticket leaves that state: a later note
+          shows beside it. A ticket in review can be blocked too, by the seat that put it there or
           a chief.
   done    closes a ticket (merged, or nothing left to do). reopen sends it back to open, with why;
           only --defect costs the seat that put it back its grade.
   round   the orchestrator records a review round as it ends, with its cause: fix (the seat's own
-          mistake), spec, rebase, note or repeat. Only fix lowers the grade.
+          mistake), spec, rebase, note or repeat. Only fix lowers the grade. --undo takes back the
+          ticket's last recorded round, one recorded twice, say.
   handoff one line on a ticket (its state, what's left, the next step), shown under it. With no
           ticket it prints the text for the project's "Pick up here" issue and names the started
           tickets with no line; with --seat, that seat's history in this run.
@@ -254,6 +256,7 @@ OP_TEXT = {
     "reassign": "reassigned",
     "deduct": "deduction recorded",
     "round": "review round recorded",
+    "unround": "review round taken back",
     "handoff": "handed off",
     "ran": "run recorded",
     "read": "read a skill",
@@ -468,6 +471,7 @@ def fold(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
                 "held_by": None,
                 "findings": [],  # defect classes found since the last redesign ruling
                 "stop": None,  # the class that reached FINDINGS_STOP, until a redesign ruling
+                "question": None,  # what it last asked the person, shown while it is waiting
                 "order": len(tickets),
                 "last": {"ts": ts, "by": by, "text": e.get("text") or "added"},
             }
@@ -505,6 +509,8 @@ def fold(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             # Runs recorded before 0.8.0 marked a question with the person's seat as the key.
             asks = e.get("human") or e.get(human.seat())
             t.update(state="waiting" if asks else "blocked", seat=None, asks_for=e.get("needs"))
+            if asks:
+                t["question"] = {"ts": ts, "by": by, "text": e.get("text") or OP_TEXT[op]}
         elif op == "done":
             t.update(state="done", seat=None)
         elif op == "outcome":
@@ -519,6 +525,8 @@ def fold(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             t["regressions"].append({"audit": str(e["audit"]), "pr": outcome_pr(t)})
         elif op == "round":
             t["rounds"].append(e)
+        elif op == "unround":
+            t["rounds"].pop()
         elif op == "handoff":
             t["handoff"] = {"ts": ts, "by": by, "text": e.get("text") or ""}
         t["last"] = {"ts": ts, "by": by, "text": e.get("text") or OP_TEXT[op]}
@@ -2395,9 +2403,14 @@ def cmd_finding(run: Path, args: argparse.Namespace) -> int:
 
 
 def cmd_round(run: Path, args: argparse.Namespace) -> int:
-    """`round ID CAUSE TEXT`: a review round that just ended in another push, and why."""
+    """`round ID CAUSE TEXT`: a review round that just ended in another push, and why. `round ID
+    --undo` takes back the ticket's last one."""
     seat = seat_of(args, run)
     chief(seat, "records review rounds")
+    if args.undo:
+        return undo_round(run, seat, args)
+    if args.cause is None:
+        raise BoardError(f"round needs its cause ({', '.join(CAUSES)}) and one line, or --undo")
     text = one_line(args.text, "round")
     t = ticket(tickets_now(run), args.id)
     if t["pr"] is None:
@@ -2423,9 +2436,31 @@ def cmd_round(run: Path, args: argparse.Namespace) -> int:
         ]  # fmt: skip
 
     change(run, build)
-    t = tickets_now(run)[args.id]
-    n = rounds_of(t, pr)
-    print(f"{args.id}: PR {pr} is on round {n} ({causes(recorded(t, pr))})")
+    return say_rounds(run, args.id, pr)
+
+
+def undo_round(run: Path, seat: str, args: argparse.Namespace) -> int:
+    if args.cause is not None:
+        raise BoardError("round --undo takes only the ticket")
+    pr = None
+
+    def build(tickets: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        nonlocal pr
+        t = ticket(tickets, args.id)
+        if not t["rounds"]:
+            raise Refused(f"{t['id']} has no recorded round to take back")
+        last = t["rounds"][-1]
+        pr = last["pr"]
+        # no pr field: fold would make an earlier PR's round the ticket's PR again
+        return [event(seat, "unround", t["id"], text=f"took back PR {pr}'s {last['text']}", for_seat=last["for_seat"])]
+
+    change(run, build)
+    return say_rounds(run, args.id, pr)
+
+
+def say_rounds(run: Path, tid: str, pr: Any) -> int:
+    t = tickets_now(run)[tid]
+    print(f"{tid}: PR {pr} is on round {rounds_of(t, pr)} ({causes(recorded(t, pr)) or 'none recorded'})")
     return 0
 
 
@@ -2452,6 +2487,20 @@ def cmd_handoff(run: Path, args: argparse.Namespace) -> int:
     change(run, build)
     print(f"{args.id}: handed off ({text})")
     return 0
+
+
+def question(t: dict[str, Any]) -> str:
+    """What waiting ticket `t` asks the person, whole, and why only they can settle it."""
+    return t["question"]["text"] + (f" (needs: {t['asks_for']})" if t.get("asks_for") else "")
+
+
+def said_last(t: dict[str, Any]) -> list[str]:
+    """What a ticket's row ends with: its last line, after its question while it waits on the person."""
+    last, asks = t["last"], t["question"] if t["state"] == "waiting" else None
+    out = [f"{local(asks['ts'])} {asks['by']}: {question(t)}"] if asks else []
+    if last["text"] != "added" and last != asks:
+        out.append(f"{local(last['ts'])} {last['by']}: {last['text']}")
+    return out
 
 
 def seat_history(run: Path, seat: str) -> str:
@@ -2486,7 +2535,7 @@ def pick_up_here(run: Path) -> str:
     later = [t for t in open_ if t not in started]
     out += ["", "## Not started"] + ([f"- **{t['id']}** {t['title']}" for t in later] or ["(none)"])
     asks = [
-        f"- **{t['id']}** {t['last']['text']}" + (f" (needs: {t['asks_for']})" if t.get("asks_for") else "")
+        f"- **{t['id']}** {question(t)}"
         for t in open_
         if t["state"] == "waiting"
     ]
@@ -3860,8 +3909,7 @@ def alerts(v: dict[str, Any]) -> list[tuple[str, str, str | None]]:
             text = f"mistake {m['n']}, {m['for_seat']}{on} ({m['kind']}{again}): {m['what']} The line: {m['quote']!r}. {said}"
             out.append(("answered" if m["answer"] else "mistake", " ".join(text.split()), m["ts"]))
     for t in v["cols"]["waiting"]:
-        needs = f" (needs: {t['asks_for']})" if t.get("asks_for") else ""
-        out.append(("ask", f"{t['id']} waits on {human.name()}: {t['last']['text']}{needs}", t["last"]["ts"]))
+        out.append(("ask", f"{t['id']} waits on {human.name()}: {question(t)}", t["question"]["ts"]))
     open_prs = [t for t in v["tickets"].values() if unmerged(t)]
     left = {t["id"] for t in v["left_prs"]}
     for t in open_prs:
@@ -3922,9 +3970,7 @@ def ticket_line(t: dict[str, Any], v: dict[str, Any]) -> str:
         bits.append("waits on " + ", ".join(waiting_on(t, v["tickets"])))
     if t["state"] == "open" and t["waits_on"]:
         bits.append("outside PR " + ", ".join(t["waits_on"]))
-    last = t["last"]
-    if last["text"] not in ("added",):
-        bits.append(f"{local(last['ts'])} {last['by']}: {last['text']}")
+    bits += said_last(t)
     n = len(v["comments"].get(t["id"], []))
     if n:
         bits.append(f"{n} comment" + ("s" if n != 1 else ""))
@@ -3946,6 +3992,10 @@ def seats_line(v: dict[str, Any]) -> str:
 
 
 def render_md(v: dict[str, Any]) -> str:
+    def column(key: str) -> list[str]:
+        rows = v["cols"][key][:25] if key == "done" else v["cols"][key]
+        return [f"## {headings()[key]} ({len(v['cols'][key])})", "", *([f"- {ticket_line(t, v)}" for t in rows] or ["(none)"])]
+
     out = [
         f"# Board, run {v['run']}",
         "",
@@ -3960,6 +4010,8 @@ def render_md(v: dict[str, Any]) -> str:
         ),
         "",
         seats_line(v),
+        "",
+        *column("waiting"),
         "",
         *(["## Needs attention", "", *(f"- {text}" for _, text, _ in alerts(v)), ""] if alerts(v) else []),
         "## Report cards",
@@ -4013,10 +4065,8 @@ def render_md(v: dict[str, Any]) -> str:
             out += [f"| {p['pr']} | {p['id']} | {p['seat']} | {p['state']} | {p['rounds']} | {pr_text(p)} |" for p in rows]
     out += ["", f"## {CLEAR} ({len(v['clear'])})", ""]
     out += [f"- {clear_line(e, v)}" for e in v["clear"]] or ["(none)"]
-    for key, heading in headings().items():
-        rows = v["cols"][key][:25] if key == "done" else v["cols"][key]
-        out += ["", f"## {heading} ({len(v['cols'][key])})", ""]
-        out += [f"- {ticket_line(t, v)}" for t in rows] or ["(none)"]
+    for key in (k for k in headings() if k != "waiting"):  # that one comes first, above
+        out += ["", *column(key)]
     return "\n".join(out) + "\n"
 
 
@@ -4092,12 +4142,7 @@ def html_ticket(t: dict[str, Any], key: str, v: dict[str, Any]) -> str:
         meta.append(f"held by {esc(t['held_by'])} (regression audit)")
     if t["grade"]:
         meta.append(f"grade {esc(t['grade'])} ({esc(t['reason'])})")
-    last = t["last"]
-    note = (
-        ""
-        if last["text"] == "added"
-        else f'<div class="meta">{esc(local(last["ts"]))} {esc(last["by"])}: {esc(last["text"])}</div>'
-    )
+    note = "".join(f'<div class="meta">{esc(line)}</div>' for line in said_last(t))
     if t["handoff"] and t["state"] != "done":
         note += f'<div class="meta">handoff {esc(handoff_line(t))}</div>'
     return (
@@ -4216,9 +4261,11 @@ def render_html(v: dict[str, Any]) -> str:
             body += f'<details class="more"><summary>and {more} more</summary>{rest}</details>'
         elif more > 0:
             body += f'<div class="empty">and {more} more in board.md</div>'
-        cols.append(
-            f'<section class="col"><h2>{heading} <span>{len(v["cols"][key])}</span></h2>{body}</section>'
-        )
+        section = f'<section class="col"><h2>{heading} <span>{len(v["cols"][key])}</span></h2>{body}</section>'
+        if key == "waiting":  # the person's own, above everything else
+            asks = section
+        else:
+            cols.append(section)
     feed = (
         "".join(
             f'<li><span class="mono">{esc(local(e["ts"]))}</span><span class="mono">{esc(e["by"])}</span>'
@@ -4275,6 +4322,7 @@ def render_html(v: dict[str, Any]) -> str:
 <p class="sub">updated {esc(updated)} · reloads every {RELOAD_S}s · record: {esc(v["record"])}</p>
 <p class="sub">{esc(seats_line(v))}</p>
 <div class="chips">{chips}</div>{notice}</header>
+{asks}
 <section><h2>Report cards</h2><div class="box"><table>{head}{"".join(seat_rows) or '<tr><td colspan="10" class="empty">no seats yet</td></tr>'}</table></div>{again}</section>
 <section><h2>Scores by model</h2><div class="box"><table>{mhead}{"".join(model_rows) or '<tr><td colspan="8" class="empty">no tickets taken yet</td></tr>'}</table></div></section>
 <section><h2>Rounds by PR</h2>{html_prs(v)}</section>
@@ -4838,8 +4886,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("why")
     c = command("round", "a review round that ended, and its cause (orchestrator or the person)")
     c.add_argument("id")
-    c.add_argument("cause", choices=CAUSES)
-    c.add_argument("text", help="one line: what the round was about")
+    c.add_argument("cause", nargs="?", choices=CAUSES)
+    c.add_argument("text", nargs="?", help="one line: what the round was about")
+    c.add_argument("--undo", action="store_true", help="take back the ticket's last recorded round")
     c = command("handoff", "a ticket's handoff; alone, the project issue's text", seat=False)
     c.add_argument("id", nargs="?")
     c.add_argument("text", nargs="?", help="its state; what's left; the next step")

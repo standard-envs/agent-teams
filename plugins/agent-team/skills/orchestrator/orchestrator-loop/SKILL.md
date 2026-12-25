@@ -78,6 +78,9 @@ At every wake, also:
   they show.
 - Checker warnings and your answers to them go on the board (`board answer`), never in a reply to
   the user.
+- Every question to the user goes on the board as a card with its whole text (`board block <ticket>
+  "<question>" --human --needs <reason>`), never only in the chat and never as a path to a file, and an
+  answered one leaves the list at once.
 
 ## Assigning
 
@@ -180,7 +183,8 @@ When `merge_by = "orchestrator"`, on every PR, a seat's or nobody's:
    explicitly permits bypassing that rule for this repository, PR and head commit. Only then use
    the printed `--admin` command. Record the person's words and the exact scope with `board note`.
    Never carry a one-time approval to a new head or another PR.
-5. In the same step: `team log`, `board done <ticket>`, the outcome and deductions (the `report-cards`
+5. Run the merge as its own command and read `merged: true` from GitHub before anything is recorded or
+   sent. Then, in the same step: `team log`, `board done <ticket>`, the outcome and deductions (the `report-cards`
    skill), and the epic's lane-order row when there is one. Right after the merge, run
    `team wake <run number>` for the release run the merge started. Never tell the user you cannot be
    notified. Then QA after release (the `live-qa` skill).
