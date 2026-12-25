@@ -4,6 +4,7 @@ All notable changes to the plugins in this repository. Versions are per plugin.
 
 ## Unreleased
 
+- agent-team: two lessons of a Mac run. context-check asks a plan that renames or removes a saved name to name everything that holds it, and seat-basics keeps a push out of a chain of commands.
 - agent-team and issue-lanes: Gemini Helium takes the Gemini Hydrogen seat on every roster (Mac, server, issue lanes), at the same high effort and MEDIUM rung; the model is `gemini-helium-high`, with no `4` in its name. A CLI API proxy must list it, or the seat gets `unknown provider for model`. A team already running keeps Hydrogen until it is started again.
 - agent-team: a local review whose reviewer fails (a usage limit, say) leaves a `local review failed` note on the ticket and tells the orchestrator, and a mistake checker that gets no answer tells the orchestrator once, until an answer comes. seat-basics says how a no-repo ticket records a run, and wind-down where a Linear run's handoffs go.
 - agent-team and issue-lanes: a headless Claude (`claude -p`) that a seat's script starts is no longer taken for the seat: it gets no seat, ticket, skills, warnings or second AI, and is not saved as the seat's session. The hook's refusals and the hiding of secrets still apply to it.

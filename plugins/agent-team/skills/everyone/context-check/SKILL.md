@@ -10,7 +10,9 @@ approval, and planning blind is a deduction (`no-context`).
 
 1. **The ticket:** its text, every comment, its last handoff line, any branch already started.
 2. **The rulings:** this run's, and the repo rules that apply to the files you'll touch.
-3. **The code:** everything that reads or writes what you're changing.
+3. **The code:** everything that reads or writes what you're changing. A name or id that saved rows,
+   settings or running machines hold is not renamed or removed until the plan names each holder and
+   what it does then (2026-12-25: a rename of a saved server broke every setup that named it).
 4. **What really happens now:** a log line or a read-only count from the real system. A copy built from
    counts is a model, and the plan says so. No root cause and no dependency patch go into a plan until
    the real number is back; if you have no access, ask for it. Name what the user sees once the symptom
