@@ -45,6 +45,8 @@ moment (plan ready, blocked, PR open, done), never with progress.
 - BSD `sed -i` needs an argument (`sed -i '' ...`); `date`, `stat`, `xargs` and `grep -P` differ from
   GNU. Check `man` before relying on a GNU flag.
 - Use `set -o pipefail` when you pipe output, and never `tail -1` a git chain: it hides a refusal.
+- A push is a command of its own, sent after you read what came before it. Chained behind
+  `board finding`, one went out past the board's STOP (2026-12-25).
 - Read paginated APIs to the end: a readiness query that read the first 50 review threads missed the
   open ones after them.
 - Text with `$` goes in single quotes, or through `-` and a quoted heredoc, in `team send`, `board note`
