@@ -11,7 +11,7 @@
   "rungs": {
     "XHIGH": ["opus", "astra", "neon"],
     "HIGH": ["opus", "astra", "neon"],
-    "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "hydrogen"],
+    "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "helium"],
     "LOW": ["haiku", "luna"]
   }
 }

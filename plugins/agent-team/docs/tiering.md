@@ -15,7 +15,7 @@ roster.
 | --- | --- | --- |
 | XHIGH | work assigned to XHIGH by the team's settings | Opus, Neon, Astra at xhigh |
 | HIGH | judgment, design, security, architecture, database, reviews, larger builds | Opus, Neon, Astra at high |
-| MEDIUM | smaller settled specs and fixes, independent QA | Sonnet, Terra, DeepSeek, Grok 4.7, Hydrogen |
+| MEDIUM | smaller settled specs and fixes, independent QA | Sonnet, Terra, DeepSeek, Grok 4.7, Helium |
 | LOW | near-mechanical: simple lookups, data work, clerk, publish loops, renames | Haiku, Luna |
 
 The seat named `grok` runs Grok 4.7 through `cursor-agent`; Cursor and Grok Build are one CLI now.

@@ -35,7 +35,7 @@ Each seat sits on one rung, from the lanes lineup's `rungs` (`lineups/lanes.json
 
 - **XHIGH** (Opus, Gemini Neon, Codex Astra at xhigh): work assigned to XHIGH by the team's settings.
 - **HIGH** (Opus, Gemini Neon, Codex Astra at high): `hard`, `database` and `review` work, larger `build` specs and fixes, and `research` that needs judgment.
-- **MEDIUM** (Sonnet, Codex Terra, DeepSeek on pi, Grok 4.7, Gemini Hydrogen): `build` work with a known pattern or a settled plan, and independent `qa` work (never the builder).
+- **MEDIUM** (Sonnet, Codex Terra, DeepSeek on pi, Grok 4.7, Gemini Helium): `build` work with a known pattern or a settled plan, and independent `qa` work (never the builder).
 - **LOW** (Haiku, Codex Luna): simple lookups, data and `mechanical` work, and `watch`, which does board upkeep and the memory check below, and writes nothing outside the run folder.
 - A higher rung may take a lower class when its own is idle; a lane never takes a class above its rung, and `board take` refuses one. A lane that finds its issue needs more asks you to hand it up before Stop 1.
 - Each round, give one seat a kind of issue at or below its rung that it has no grade for yet. A seat moves rungs only between runs, when the user edits `rungs`.

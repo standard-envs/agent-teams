@@ -275,7 +275,7 @@ A group is one team with its own operating manual: `skills/<group>/SKILL.md` and
 Every lineup lists its seats by rung in its `rungs` key, from `XHIGH` down to `LOW`. Opus, Neon and Astra are listed on XHIGH and HIGH, and the effort a seat launches at picks between them (xhigh or max sits on XHIGH, lower on HIGH); every other seat is on one rung. So the lanes a team starts are fixed, and moving a top seat between XHIGH and HIGH is an effort change in the roster:
 
 ```json
-{"lineup": "server-b", "rungs": {"XHIGH": ["opus", "neon", "astra"], "HIGH": ["opus", "neon", "astra"], "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "hydrogen"], "LOW": ["haiku", "luna"]}, ...}
+{"lineup": "server-b", "rungs": {"XHIGH": ["opus", "neon", "astra"], "HIGH": ["opus", "neon", "astra"], "MEDIUM": ["sonnet", "terra", "deepseek", "grok", "helium"], "LOW": ["haiku", "luna"]}, ...}
 ```
 
 Seats are named by `model_window`. The orchestrator assigns each ticket to a seat on its step class's rung, then by grade within the rung; when that rung is busy a higher-rung seat may take it, never a lower one. It proposes moving a seat up or down a rung from its grades between runs; you make the change by editing `rungs`. The seat `grok` runs Grok 4.7 through `cursor-agent`. In the run's `team.toml`, each step class names a `rung` instead of a model. New runs default hard, database and review to HIGH; existing runs keep their own settings. A defect-class stop does not by itself change a ticket's class or rung. `docs/tiering.md` explains the rungs for every team, and the group's `references/grading.md` the grades.

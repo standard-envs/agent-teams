@@ -5,7 +5,7 @@ argument-hint: "[repo dir] [lineup file] [--dry-run]"
 
 Load the `orchestra` skill and start the team. The user's words: `$ARGUMENTS`.
 
-- **Lineup**: the file they name. If they name none, it is `<plugin>/lineups/mac.json`, which takes its seats from `<plugin>/lineups/mac-roster.json` (Opus orchestrator at high effort, Opus, Sonnet, Haiku, three Codex, Antigravity Hydrogen, Cursor on Grok 4.7 High, Antigravity Neon and DeepSeek Flash on pi), and you say so in one line.
+- **Lineup**: the file they name. If they name none, it is `<plugin>/lineups/mac.json`, which takes its seats from `<plugin>/lineups/mac-roster.json` (Opus orchestrator at high effort, Opus, Sonnet, Haiku, three Codex, Antigravity Helium, Cursor on Grok 4.7 High, Antigravity Neon and DeepSeek Flash on pi), and you say so in one line.
 - **Repo dir**: the directory they name, else the current one.
 - **Runs root**: the folder they name, else `$TEAM_RUNS_ROOT` when it is set, else `~/.local/state/agent-team/mac/runs` (what `launch/mac` uses).
 
