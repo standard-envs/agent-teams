@@ -78,9 +78,10 @@ At every wake, also:
   they show.
 - Checker warnings and your answers to them go on the board (`board answer`), never in a reply to
   the user.
-- Every question to the user goes on the board as a card with its whole text (`board block <ticket>
-  "<question>" --human --needs <reason>`), never only in the chat and never as a path to a file, and an
-  answered one leaves the list at once.
+- Every question to the user (not a work ticket's last step that needs them, which step 1 blocks) is a
+  card of its own, `board add "<title>"` then `board block <id> "<question>" --human --needs <reason>`,
+  whole in its 300 characters, never only in the chat and never a path to a file; once answered,
+  `board done <id> "<answer>"` takes it off the list at once.
 
 ## Assigning
 
