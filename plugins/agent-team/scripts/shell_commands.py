@@ -5,8 +5,9 @@ a file redirected from or to is one of its own: `<` or `>`, and the file. What i
 `bash -c '...'`, `eval '...'`, a here-document or a here-string. A wrapper (`env`, `timeout 60`,
 `xargs`) is read as the command it starts.
 
-Nothing is expanded or run: a variable stays as written, and a substitution's output reads as "".
-So a script file's contents, a variable's value and what a pipe feeds a shell are not seen.
+Nothing is run, and a substitution's output reads as "". A variable that the text's opening lines set to a
+literal reads as that value in the outer shell's commands (`settled`); any other stays as written.
+So a script file's contents and what a pipe feeds a shell are not seen.
 A `while` or `until` loop is also given as its keyword alone, so a reader can pair each `done`.
 """
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections import Counter
 from collections.abc import Iterator
 from itertools import count, takewhile
 from pathlib import Path
@@ -42,6 +44,11 @@ WRAPPERS: dict[str, set[str]] = {
 }
 WORD_ENDS = " \t\n;|&<>()"
 REDIRECT = re.compile(r"<<<|<<-?|&>>?|>>|[<>]&|<>|>\||[<>]")
+NAMED = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*)(?![\w:\[]))")  # ${NAME} or $NAME, not zsh's $NAME:h or $NAME[1]
+LITERAL = re.compile(r"[^\s$*?\[{\\]+")  # a value the shell puts in as it is
+# commands that set or unset the variables they name; `export` does when it is given a value
+SETS = {"builtin", "declare", "function", "getopts", "let", "local", "mapfile", "read", "readarray", "readonly",
+        "typeset", "unset", "vared"}  # fmt: skip
 BACKTICKS = re.compile(r"`((?:\\.|[^`\\])*)`?", re.DOTALL)
 ANSI_QUOTED = re.compile(r"\$'((?:\\.|[^'\\])*)'?", re.DOTALL)
 
@@ -59,27 +66,68 @@ def simple_commands(text: str) -> list[Command]:
     return list(followed(text, (), count()))
 
 
-def followed(text: str, scope: Scope, ids: Iterator[int], values: dict[str, str] | None = None) -> Iterator[Command]:
+def filled(word: str, known: dict[str, str]) -> str:
+    """`word` with each variable in `known` replaced by its value."""
+    return NAMED.sub(lambda m: known.get(m[1] or m[2], m[0]), word)
+
+
+def sets(words: list[str]) -> list[str]:
+    """The variables a simple command may set, by the name each word starts with."""
+    cmd = program(words)
+    given, name = words[: len(words) - len(cmd)], cmd[0] if cmd else ""
+    if name in ("for", "select"):
+        given += cmd[1:2]
+    elif name == "export":
+        given += [w for w in cmd[1:] if "=" in w]
+    elif name in SETS or (name == "printf" and "-v" in cmd):
+        given += cmd[1:]
+    return [m[0] for w in given if (m := re.match(r"[A-Za-z_]\w*", w))]
+
+
+def settled(read: list[Command]) -> dict[str, str]:
+    """The variables whose value is known all through `read`: set once, to a literal, before any command
+    but `set` and other assignments has run. With an `eval`, which could set any of them, none is."""
+    if any(program(words)[:1] == ["eval"] for words, _ in read):
+        return {}
+    times = Counter(name for words, _ in read for name in sets(words))
+    known: dict[str, str] = {}
+    for words, at in read:
+        given = [ASSIGNED.fullmatch(w) for w in words[words[0] == "export" :]]
+        if at or (words[0] != "set" and not all(given)):  # `at`: a substitution's command, or a subshell's
+            break
+        for m in given if words[0] != "set" else ():
+            value = filled(m[2], known)
+            if times[m[1]] == 1 and not times.keys() & set(re.findall(r"\$\{?(\w+)", value)):
+                value = expand(value)  # what is left is this process's own, which the seat shares
+                known |= {m[1]: value} if LITERAL.fullmatch(value) else {}
+    return known
+
+
+def followed(
+    text: str, scope: Scope, ids: Iterator[int], values: dict[str, str] | None = None, outer: bool = True
+) -> Iterator[Command]:
     """The commands of `text`, each followed by those in the text it hands to a shell; `values` holds
-    each variable as last assigned when its command is given."""
+    each variable as last assigned when its command is given. Only the `outer` shell's own commands
+    have the variables it knows filled in: not a subshell's, nor text handed on."""
     read: list[Command] = []
     Reader(text, read, ids).commands(scope)
+    known = settled(read) if outer else {}
     for words, at in read:
         if values is not None:  # `B=x`, `export B=x`: set from here on
             values |= {m[1]: m[2] for word in words if (m := ASSIGNED.fullmatch(word))}
         for word in takewhile(KEYWORDS.__contains__, words):  # `do while ...` too
             if word in LOOPS:
                 yield [word], at
-        cmd = program(words)
+        cmd = program(words if at else [filled(w, known) for w in words])
         if not cmd:
             continue
         yield cmd, at
         if cmd[0] == "eval":  # in this same shell
-            yield from followed(" ".join(cmd[1:]), at, ids, values)
+            yield from followed(" ".join(cmd[1:]), at, ids, values, False)
         elif Path(cmd[0]).name in SHELLS:
             flags, rest = shell_args(cmd[1:])
             if "c" in flags and rest:
-                yield from followed(rest[0], (*at, next(ids)), ids, values)
+                yield from followed(words[-len(rest)], (*at, next(ids)), ids, values, False)  # as typed
 
 
 def program(words: list[str]) -> list[str]:
@@ -168,11 +216,14 @@ class Reader:
             elif self.at("(("):
                 self.i += 2
                 self.arithmetic(scope)
+                words.append("((")  # a command too: what follows it may not run
             elif c == "(":
                 end()
                 self.i += 1
                 self.commands(self.sub(scope), ")")
             elif c in ";|&)":
+                if c in "|&" and self.text[self.i + 1 : self.i + 2] != c and words and not program(words):
+                    words.append(c)  # in a pipeline or the background an assignment sets nothing here
                 end()
                 self.i += 1
             else:
@@ -226,6 +277,7 @@ class Reader:
         if self.at("$(("):
             self.i += 3
             self.arithmetic(scope)
+            return "$(())"  # a value nobody read
         elif self.at("$("):
             self.i += 2
             self.commands(self.sub(scope), ")")

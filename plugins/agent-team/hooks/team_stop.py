@@ -10,7 +10,8 @@ not at every stop. A held seat may always stop. Checks on a ticket with an open 
 the orchestrator's ruling, not the seat's work.
 
 The orchestrator it keeps going, the same once per list, while the board shows live seats free beside
-ready tickets (its free-seats line), unless the orchestrator is held.
+ready tickets (its free-seats line), or most of them free with nothing ready, unless the orchestrator
+is held.
 
 With --failure (the StopFailure hook: a turn ended on an account, auth or API error) it tells the
 orchestrator which seat stopped and why, and never keeps the seat going. A message that does not land
@@ -144,13 +145,16 @@ def unfinished(run: Path, seat: str) -> str | None:
 
 def idle(run: Path) -> str | None:
     """The board's free-seats line and the ready tickets ("agent2, agent3 free, 2 tickets
-    ready: T4, T9"); None when there is none or the orchestrator is held."""
+    ready: T4, T9"), or its line for most seats free and nothing ready, as it is; None when there is
+    neither or the orchestrator is held."""
     events = board.read_events(run)[0]
     if "orchestrator" in board.holds_now(run, events):
         return None
     view = board.board_view(run, events)
     line = next((text for kind, text, _ in board.alerts(view) if kind == "free"), None)
-    return line and f"{line}: {', '.join(t['id'] for t in view['cols']['ready'])}"
+    if not line or line.startswith(board.IDLE):
+        return line
+    return f"{line}: {', '.join(t['id'] for t in view['cols']['ready'])}"
 
 
 def main() -> int:
@@ -195,6 +199,12 @@ def turn_end(run: str | None, seat: str | None) -> int:
         last.write_text(said)
     except OSError:
         pass
+    if seat == "orchestrator" and todo.startswith(board.IDLE):
+        return calls.keep_going(
+            call,
+            f"Not finished: {todo}. Reopen each blocked ticket whose wait is over, add the project's next ticket"
+            " that waits on nothing, or stop if the run is ending.",
+        )
     if seat == "orchestrator":
         return calls.keep_going(
             call,

@@ -6,8 +6,8 @@ description: "Use as the orchestrator of any team (Mac, server, issue lanes), fr
 # The orchestrator's loop
 
 `board` and `team` are the plugin's `bin/board` and `bin/team`: run them by name in a tab `orchestra.py`
-started (they are on PATH there), by full path elsewhere, and never from a variable. A group's own skill
-wins where it is stricter. After a compaction, read this skill and `save-tokens` again.
+started (they are on PATH there), by full path elsewhere, and never from a variable set
+anywhere but the command's first line. A group's own skill wins where it is stricter. After a compaction, read this skill and `save-tokens` again.
 
 ## Each time you wake, in this order
 
@@ -31,14 +31,20 @@ ends when the board sees it fixed; you step in when it doesn't. A hold you put o
    (see `seat-basics`), or expand the requested scope without permission.
    A seat's question goes to the person only after you have checked the brief, the rulings and the
    repo's own rules for its answer. The message names why none of them settles it.
+   When the person says a kind of step needs no asking, write their words, the kind and any limit they
+   gave under the brief's rulings, and don't ask for that kind again. A limit you chose is yours: never
+   report it as theirs. This covers no other kind, and no new money, access or deletion.
 2. **Who's free.** Give each free seat a ticket with `team assign <seat> <ticket>`. Nothing ready? Split
-   what's blocking, or start QA. No seat holds most of the work. A stale ticket a seat still holds is
+   what's blocking, or start QA. A ticket that waits on another ticket is added with
+   `board add --needs <ids>`, which makes it ready by itself when they are done. `board block` is for a
+   wait on something that is not a ticket. Every project ticket that waits on nothing is on the board,
+   not only in the tracker. No seat holds most of the work. A stale ticket a seat still holds is
    dropped or reassigned before it gets new work, and a ticket lined up for a seat is assigned when
    the seat's PR opens. No brief asks a seat to follow CI or a release: the PR queue tells you.
    Before you end a turn, every free seat has a ticket, or each ready ticket carries a `board block`
    saying why no free seat can take it. A wait on a deploy or a PR is no reason to leave seats idle:
    split QA, measurement, review or docs pieces for lower rungs. The stop hook holds you once on the
-   board's free-seats line.
+   board's free-seats line, and once when most seats are free and no ticket is ready.
 3. **What's ready to merge.** Run `board ready <pr>`; read the Stop 2 approval block and the diff stat
    since the approved head. If it refuses, don't merge.
 4. **What's held.** Block it (`board block <ticket> "<why>"`, in review too), so the board says so.
@@ -157,7 +163,8 @@ refuses `take` and `ready`, and the plugin's hook refuses a push, until you reco
 PR. The stop alone does not change the ticket's class or rung. Approving another patch of that class instead is
 an automatic F, for the seat and for you. Record the ruling with
 `board ruling <ticket> redesign "<what changes>"` before you tell the seat. The push hook reads only the
-board.
+board. A second redesign ruling on one ticket names the state-by-reader table (`review-findings`, 5) and
+the part that is taken out. Without them, send the plan back.
 
 ## Merging
 
@@ -169,7 +176,8 @@ When `merge_by = "orchestrator"`, on every PR, a seat's or nobody's:
    the merge message.
 2. Where the new code checks `main` (a guard, a migration, a query rule), run it against `main` as it is
    now.
-3. `board ready <pr>`: the head, every review thread, every check, and `main` green.
+3. `board ready <pr>`: the head, every review thread, every check, and `main` green. When `main` is pending, run the
+   `team wake` line it prints and end your turn. Run `board ready` again when that wake comes.
 4. The merge `board ready` prints (`gh pr merge <pr> --repo <owner/name> --squash --match-head-commit <sha>`), one PR at a time, only after the release
    before it succeeded. The hook refuses a commit that did not pass `board ready`, and reads
    `gh api -X PUT repos/<owner/name>/pulls/<pr>/merge -f sha=<sha>` the same way. When GitHub refuses

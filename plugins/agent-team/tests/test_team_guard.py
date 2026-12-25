@@ -95,6 +95,8 @@ def checkout(tmp_path):
     for d in (".git", "src", ".worktrees/wt/src"):
         (main / d).mkdir(parents=True)
     (main / ".worktrees" / "wt" / ".git").write_text("gitdir: x")
+    (main / ".worktrees" / "wt" / "clone" / ".git" / "hooks").mkdir(parents=True)  # a clone of another repo
+    (main / ".worktrees" / "wt" / "clone" / "build").mkdir()
     (main / ".worktrees" / "wt" / "out").symlink_to(main / "src")
     return main
 
@@ -106,6 +108,8 @@ def checkout(tmp_path):
     "rm -rf src ../../src", "find ../../src -delete", "find ../.. -name x -exec rm {} +", "cd ../.. && git clean -fdx",
     "cd ../.. && git clean -fd -enode_modules", "cd ../.. && git clean -fd -- -n", "cd ../.. && git clean -fde -n",
     "git -C ../.. -C src clean -fd", "git -C out clean -fd",
+    "rm -rf clone", "rm -rf clone/.git", "rm -rf clone/.git/hooks", "cd clone && rm -rf *", "rm -rf clone/../../../src",
+    "rm -rf $((1))",
 ])  # fmt: skip
 def test_a_folder_is_deleted_only_in_a_worktree(run, checkout, command):
     got = guard(bash(command, str(checkout / ".worktrees" / "wt")), run)
@@ -116,6 +120,7 @@ def test_a_folder_is_deleted_only_in_a_worktree(run, checkout, command):
     "rm -rf src", "rm -rf *", "rm -rf ./src/*", "cd src && rm -rf ../src", "cd ../.. && rm -rf .worktrees/wt",
     "find . -name '*.pyc' -delete", "git clean -fdx", "rm -f /tmp/x.log", "rm -rf out",
     "cd ../.. && git clean -nd", "cd ../.. && git clean --dry-run -d",
+    "rm -rf clone/build", "cd clone && rm -rf build", "rm -rf clone/build/*",
 ])  # fmt: skip
 def test_in_one_it_is(run, checkout, command):
     assert guard(bash(command, str(checkout / ".worktrees" / "wt")), run) is None
@@ -251,6 +256,69 @@ def test_a_refused_delete_names_the_seats_scratch_root(run, tmp_path):
     assert got and str(root) in got["permissionDecisionReason"]
     (root / "x").mkdir(parents=True)
     assert guard_as(bash(f"rm -rf {root}/x", str(tmp_path)), run, "agent1") is None
+
+
+@pytest.mark.parametrize("command", [
+    'S={mine}; rm -rf "$S/case"', "set -euo pipefail\nexport S={mine}\nrm -rf ${{S}}/case && ls", "A={mine}; S=$A/case; rm -rf $S",
+    'S="$TEAM_RUN/scratch/agent1"; cd wt; rm -rf "$S/case"', "S={mine} && for i in 1 2; do rm -rf $S/case; done",
+    "S={mine}; echo \"S=$S\"; export S; rm -rf $S/case",
+])  # fmt: skip
+def test_a_delete_reads_a_variable_the_opening_lines_set(run, tmp_path, command):
+    mine, theirs = ((run / "scratch" / seat).resolve() for seat in ("agent1", "agent2"))
+    assert guard_as(bash(command.format(mine=mine), str(tmp_path)), run, "agent1") is None
+    if "TEAM_RUN" not in command:
+        got = guard_as(bash(command.format(mine=theirs), str(tmp_path)), run, "agent1")
+        assert got and f"deleting {theirs}" in got["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("command", [
+    "S={mine}; S=/etc; rm -rf $S/x", "S={mine}; for S in /etc /usr; do rm -rf $S/x; done", "S={mine}; read S; rm -rf $S/x",
+    "S={mine}; IFS= read -r S; rm -rf $S/x", "S={mine}; unset S; rm -rf $S/x", "f() {{ local S=/etc; rm -rf $S/x; }}; S={mine}; f",
+    "S={mine}; S+=/../../..; rm -rf $S/x", "S={mine}; printf -v S %s /etc; rm -rf $S/x", "S={mine}; eval 'S=/etc'; rm -rf $S/x",
+    "function f {{ S=/etc; }}; S={mine}; rm -rf $S/x", "S={mine}; if x; then S=/etc; fi; rm -rf $S/x",
+    'S="{mine}/$(id -u)"; rm -rf $S', "S={mine}/`id -u`; rm -rf $S", "S={mine}/$((1)); rm -rf $S", "S=$(mktemp -d); rm -rf $S",
+    "S='{mine} /etc'; rm -rf $S", "S='{mine}/*'; rm -rf $S/x", "S={mine}/$NOT_SET; rm -rf $S", "T=/a; T=/b; S={mine}/$T; rm -rf $S",
+    "cd x && S={mine}; rm -rf $S/x", "(false) && S={mine}; rm -rf $S/x", "((0)) && S={mine}; rm -rf $S/x",
+    "S={mine} true; rm -rf $S/x", "S={mine} & rm -rf $S/x", "S={mine} | cat; rm -rf $S/x", "(S={mine}); rm -rf $S/x",
+    "S={mine}; rm -rf $S:h", "S={mine}; rm -rf $S[1,3]",
+    "S={mine}; bash -c 'rm -rf $S/x'", "bash -c 'S={mine}; rm -rf $S/x'", "S={mine}; eval 'rm -rf $S/x'",
+    "S={mine}; (rm -rf $S/x)", "S={mine}; bash <<'EOF'\nrm -rf $S/x\nEOF",
+])  # fmt: skip
+def test_any_other_variable_still_names_no_folder(run, tmp_path, command):
+    got = guard_as(bash(command.format(mine=(run / "scratch" / "agent1").resolve()), str(tmp_path)), run, "agent1")
+    assert got and "only a variable names" in got["permissionDecisionReason"]
+
+
+def test_every_other_check_reads_the_variable_too(run, tmp_path):
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", "-b", "fix/guard", str(repo)], check=True)
+    b = lambda *a: board.main(["--run", str(run), *a])  # noqa: E731
+    b("add", "guard", "--branch", "fix/guard", "--seat", "orchestrator")
+    assert guard(bash(f"G=/usr/bin/git; cd {repo} && $G push"), run) is None
+    b("finding", "T1", "quoting", "--seat", "agent1")
+    b("finding", "T1", "quoting", "--seat", "agent1")
+    b("hold", "agent2", "wait", "--seat", "orchestrator")
+    for command, why in (
+        (f"G=/usr/bin/git; cd {repo} && $G push", "2 findings of 'quoting'"),
+        (f"R={repo}; git -C $R push", "2 findings of 'quoting'"),
+        ("F=--force; git push $F origin main", "forced push to the main branch"),
+        ("N=7; gh pr merge $N --repo o/r --match-head-commit abc", "PR 7 of o/r has not passed `board ready`"),
+        ("T=/opt/agent-team/bin/team; $T assign agent1 T1", "you are held"),
+        ("K=$HOME/.ssh/id_rsa; cat $K", "id_rsa is refused"),
+        ("C=claude; $C -p hi", "starts a headless agent"),
+        ("H=/bin/bash; $H -c 'claude -p hi'", "starts a headless agent"),
+        ("W=/; grep -rn x $W", "searching all of /"),
+        ("L=/x/logbook.md; echo x >> $L", "`team log`"),
+    ):
+        got = guard_as(bash(command, str(tmp_path)), run, "agent2" if "held" in why else "agent3")
+        assert got and why in got["permissionDecisionReason"], command
+
+
+def test_a_seats_refusal_names_the_orchestrator_and_the_orchestrators_the_person(run, tmp_path):
+    for command in ("rm -rf /tmp/x", "rm -rf $X", "cat $HOME/.ssh/id_rsa"):
+        ends = {s: guard_as(bash(command, str(tmp_path)), run, s)["permissionDecisionReason"] for s in ("agent1", "orchestrator")}
+        assert ends["agent1"].endswith("If the work needs it, ask the orchestrator.")
+        assert ends["orchestrator"].endswith(f"If the work needs it, ask {board.human.name()}.")
 
 
 def test_a_team_run_refuses_the_clis_own_browser(run):
@@ -581,18 +649,13 @@ def test_a_blank_or_missing_review_command_runs_the_built_in_review(
 
 
 @pytest.mark.parametrize("command", [
-    "B=/opt/agent-team/bin/board; $B take T1",
-    'B=/opt/agent-team/bin/board && "$B" show',
-    "b=/opt/agent-team/bin/board\n${b} note T1 x",
+    "cd wt; B=/opt/agent-team/bin/board; $B take T1",
     'T="python3 /opt/agent-team/scripts/team.py"; $T send orchestrator hi',
-    "export B=/opt/agent-team/bin/board; cd wt && $B put T1",
-    "B=/opt/agent-team/scripts/board.py; python3 $B take",
     "$BOARD show",
-    'B=/opt/agent-team/bin/board; env "$B" show',
     "bash -c 'B=/opt/agent-team/bin/board; $B take T1'",
     "B=/opt/agent-team/bin/board; eval '$B show'",
 ])  # fmt: skip
-def test_board_and_team_are_run_by_name_never_through_a_variable(run, monkeypatch, command):
+def test_board_and_team_are_not_run_through_a_variable_nothing_reads(run, monkeypatch, command):
     monkeypatch.setenv("BOARD", "/opt/agent-team/bin/board")
     got = guard(bash(command), run)
     assert got and "type `board` or `team` by name" in got["permissionDecisionReason"], command
@@ -600,7 +663,11 @@ def test_board_and_team_are_run_by_name_never_through_a_variable(run, monkeypatc
 
 @pytest.mark.parametrize("command", [
     "board take T1", "/opt/agent-team/bin/board show", "X=/usr/bin/git; $X status", "$PYTHON -m pytest",
-    "B=/opt/agent-team/bin/board; echo $B", 'C=/usr/bin/git; "$C" status; C=/opt/agent-team/bin/board',
+    "B=/opt/agent-team/bin/board; echo $B", "B=/opt/agent-team/bin/board; $B take T1",
+    'B=/opt/agent-team/bin/board && "$B" show', "b=/opt/agent-team/bin/board\n${b} note T1 x",
+    "export B=/opt/agent-team/bin/board; cd wt && $B put T1", "B=/opt/agent-team/scripts/board.py; python3 $B take",
+    'B=/opt/agent-team/bin/board; env "$B" show',
+    'C=/usr/bin/git; "$C" status; C=/opt/agent-team/bin/board',
 ])  # fmt: skip
 def test_other_variables_run_as_before(run, command):
     assert guard(bash(command), run) is None
@@ -624,13 +691,15 @@ def test_reading_the_logbook_or_writing_another_file_is_not_refused(run, command
     assert guard(bash(command), run) is None
 
 
-def test_a_seat_held_for_its_skills_is_told_one_literal_path_a_read(run):
+def test_a_seat_held_for_its_skills_is_told_how_to_read_them(run):
     sys.path.insert(0, str(PLUGIN / "hooks"))
     import team_guard
 
     assert board.main(["--run", str(run), "add", "work", "--seat", "orchestrator"]) == 0
     assert board.main(["--run", str(run), "take", "T1", "--seat", "agent2"]) == 0
-    assert "one literal path per read" in team_guard.held(run, "agent2", "s1")
+    why = team_guard.held(run, "agent2", "s1")
+    assert "read these in full (your read tool, cat, or a for loop over literal paths)" in why
+    assert "seat-basics/SKILL.md" in why
 
 
 def test_a_stopped_seats_refusal_prints_the_release_whole(run):

@@ -2,7 +2,7 @@
 
 You are one seat of a team. The orchestrator gives you one ticket at a time, a spec or a GitHub or Linear issue, and one ticket is one PR. Your context was cleared before this task: everything you need is in the files named here. The user watches every seat and reads the files under `plans/`.
 
-Two commands, typed by name in a tab the launcher started (they are on PATH there) and by the full path below anywhere else, never from a variable (the guard reads the command word):
+Two commands, typed by name in a tab the launcher started (they are on PATH there) and by the full path below anywhere else, never from a variable set anywhere but the command's first line (the guard refuses it):
 
 - `board` is `{{board}}`
 - `team` is `{{team}}`
@@ -106,6 +106,8 @@ Say it is ready with `team send orchestrator "plan ready <id> <file>" --log "pla
 ## Tests run with
 
 <command the orchestrator fills in at the start>
+
+The orchestrator keeps this list as the run goes: how to run a scratch script against the repo's code, what a new worktree needs before its first push, each test that is red or flaky on `main` with its ruling, and the tests to run when you add a route, table or setting. Read it again before a push.
 
 ## Tests and the push
 

@@ -139,6 +139,16 @@ def test_a_loop_over_literal_skill_paths_reads_each():
         assert holds.opened("Bash", line, "/", team_guard.located) == ["everyone/seat-basics", "everyone/wind-down"]
 
 
+def test_a_brace_list_of_skills_reads_each_that_is_there():
+    skills, three = roles.SKILLS / "everyone", ["seat-basics", "context-check", "wind-down"]
+    read = lambda line: set(holds.opened("Bash", {"command": line}, "/", team_guard.located))  # noqa: E731
+    listed = f"{skills}/{{{','.join(three)}}}/SKILL.md"
+    assert read(f"cat {listed}") == {f"everyone/{s}" for s in three}
+    assert read(f"S={skills}; cat $S/{{seat-basics,wind-{{up,down}}}}/SKILL.md") == {"everyone/seat-basics", "everyone/wind-down"}
+    assert read(f"cat {skills}/{{seat-basics,not-there}}/SKILL.md") == {"everyone/seat-basics"}
+    assert read(f"ls {listed}") == set() == read(f"cat {skills}/${{seat-basics,wind-down}}/SKILL.md")
+
+
 def test_a_repos_own_skill_of_a_skills_name_is_not_that_skill(tmp_path):
     (tmp_path / "seat-basics").mkdir()
     (tmp_path / "seat-basics" / "SKILL.md").write_text("a repo's own skill of that name")

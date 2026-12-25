@@ -1024,6 +1024,18 @@ def test_watch_brings_the_roster_in_step_with_the_tabs(run, monkeypatch, capsys)
     assert len(list(run.glob("agents.2*.json"))) == 1
 
 
+def test_a_shells_own_tab_is_no_seat(run, monkeypatch, capsys):
+    (run / "agents.json").write_text(json.dumps({**ROSTER, "workspace": "workspace:9"}))
+    tabs = {"orchestrator": "surface:1", "agent1": "surface:2", "agent4": "surface:3", "helper-2": "surface:4"}
+    live(run, monkeypatch, {**tabs, "sam@vm-1:/srv/work": "surface:5"})
+    assert b(run, "watch", "--once") == 0
+    assert "helper-2: new tab, joined the roster" in capsys.readouterr().out  # added by hand, under a seat's name
+    assert set(json.loads((run / "agents.json").read_text())["agents"]) == set(tabs)
+    assert b(run, "add", "one", "--seat", "user") == 0
+    said = [text for kind, text, _ in board.alerts(board.board_view(run, board.read_events(run)[0])) if kind == "free"]
+    assert said == ["agent1, agent4, helper-2 free, 1 ticket ready"]
+
+
 def test_a_tab_renamed_by_hand_is_still_its_seat(run, monkeypatch, capsys):
     (run / "agents.json").write_text(json.dumps({**ROSTER, "workspace": "workspace:9"}))
     assert b(run, "add", "one", "--seat", "user") == 0

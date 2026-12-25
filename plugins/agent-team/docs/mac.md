@@ -41,7 +41,7 @@ The argument is the repo every seat starts in (default: the current directory). 
 
 - **No `Mac Orchestra` workspace:** a new run named after its lineup, `<mm-dd-yy>-<lineup>` under the runs root (`12-12-26-mac-b` for `lineups/mac-b.json`), then `-2`, `-3`, ... when that name is taken by a folder or by a run in the database. The runs root is `$TEAM_RUNS_ROOT`, else `~/.local/state/agent-team/mac/runs`. On Postgres the folder is scratch: `store.json` (which database, team and run), `lineup.json`, `msgs/`, and the filled-in templates.
 - **The workspace is open:** the run that recorded cmux's id for it, even after a rename. Only missing tabs start, matched by title. A running tab keeps its model; a lineup that changes it is refused.
-- **Every time:** the seats are written to the database, a watcher keeps the roster in step with the open tabs (its log is `<run>/locks/watch.log`), and the board server is started for this run, or restarted if it served another, before the board tab opens.
+- **Every time:** the seats are written to the database, a watcher keeps the roster in step with the open tabs (one whose title is not a plain name, such as a shell's `user@host:path`, does not join; its log is `<run>/locks/watch.log`), and the board server is started for this run, or restarted if it served another, before the board tab opens.
 
 Each tab runs `export TEAM_SEAT=<tab> TEAM_RUN=<run folder> PATH=<plugin>/bin:"$PATH"; <command>`, so `board` and `team` work by name, in its own shell. The CLI is not `exec`'d, so if it exits the tab keeps a shell, and up-arrow then Enter starts it again.
 
