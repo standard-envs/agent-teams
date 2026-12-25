@@ -10,11 +10,13 @@ Each item here cost a seat a turn or more in an earlier run.
 ## Ten mistakes every run repeats
 
 1. Run `board` and `team` by name: they are on PATH in a tab the launcher started, and the brief has
-   their full paths otherwise. Never put them in a variable: the guard reads the command word, and
-   zsh does not split a variable into words. `--run` takes the full run folder, never the bare run id.
+   their full paths otherwise. In a variable, set it to the full path on the command's first line, or
+   the guard refuses it. `--run` takes the full run folder, never the bare run id.
 2. A refused command is not retried in another wording. Put the script in a file or use your edit tool.
    Still refused? Send the orchestrator the exact command. Moving or renaming a path the guard
-   refused to delete is a retry too: ask. When your permissions refuse inline `python3 -c`,
+   refused to delete is a retry too: ask. A folder you delete is typed as a path, or through a variable
+   set to a literal path on the command's first line. One from `$(...)`, a loop or after a `cd` is
+   refused. When your permissions refuse inline `python3 -c`,
    `python3 - <<EOF`, `sed -i` or `perl -pi`, make the edit with the Edit tool, or write a script to a
    file under `plans/` and run `python3 <file>`. Never retry the same command in another shell form.
 3. A secret stays inside the script. Read it from an environment variable or the app's secret manager,
@@ -75,6 +77,10 @@ moment (plan ready, blocked, PR open, done), never with progress.
   already read in an earlier call. Never type a claim and the command that proves it in one call.
 - Every check you name as passing ran after your last edit and rebase. "Tests pass" from before an
   edit is a rubric deduction (`untested-claim`).
+- "Read in full" needs output that reached the last line: after `head`, `cut`, `grep` or a path filter,
+  say which part you read.
+- Checks named as passing ran after the last edit over every file the branch changed, tests included.
+- "Failed first" names the test and the run where it failed on the old code.
 - A claim about a run names that run, made after your last edit: its `board ran` row, or the command
   and its exit code. Never pipe `board ran` through `tail` or `cut`; report its last line as it is.
 - A claim that something is absent names its command and scope.

@@ -18,7 +18,8 @@ Read this before your first task. Each line here was a failed call in an earlier
 
 - `team assign` clears a seat's session; don't use it while that seat has a running job. Message the seat and let it `board take`.
 - `board block` locks a ticket until the orchestrator reopens it; send questions by message instead.
-- Type `board` and `team` by name: they are on PATH in your tab. Never put them in a variable.
+- Type `board` and `team` by name: they are on PATH in your tab. In a variable, set it to the full path on the
+  command's first line, or the guard refuses it.
 - Pass the run as the full folder path (`--run <run folder>`), never the bare run id, or rely on
   `TEAM_RUN` in a launcher seat.
 - Board notes, answers and handoffs are capped at 300 characters. Longer text goes in a file under

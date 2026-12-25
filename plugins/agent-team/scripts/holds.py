@@ -63,7 +63,8 @@ def opened(tool: str, given: dict[str, Any], cwd: str = "", located: Located | N
     that only names the path (`ls`, `test -f`) opens nothing, nor does one of a file that is not there.
     `located` gives each command of a shell line with the folder it runs in, after any `cd` before it.
     A file is a skill's when it holds that skill's text: a CLI's own copy of the plugin counts, and a
-    repo's skill of the same name does not. A `for` loop over literal words reads each of them."""
+    repo's skill of the same name does not. A `for` loop over literal words reads each of them, and so
+    does a brace list (`{a,b}/SKILL.md`)."""
     name = str(given.get("skill") or "").split(":")[-1] if tool == "Skill" else ""
     files = [(str(given.get("file_path") or ""), Path(cwd))] if tool == "Read" else []
     if tool == "Bash":
@@ -80,7 +81,7 @@ def opened(tool: str, given: dict[str, Any], cwd: str = "", located: Located | N
             elif w[0] == "done" and inside and (var := inside.pop()):  # after it, the last word stays
                 loops[var] = loops[var][-1:]
             elif Path(w[0]).name in READERS:
-                files += [(g, at) for f in w[1:] for g in looped(f, loops)]
+                files += [(h, at) for f in w[1:] for g in looped(f, loops) for h in braced(g)]
     paths = [at / expand(f) for f, at in files if f]
     return [
         s
@@ -98,6 +99,14 @@ def looped(word: str, loops: dict[str, list[str]]) -> list[str]:
         named = re.compile(rf"\${re.escape(var)}\b|\$\{{{re.escape(var)}\}}")
         words = [named.sub(lambda _: v, w) for w in words for v in values] if named.search(word) else words
     return words
+
+
+def braced(word: str) -> list[str]:
+    """The words the shell makes of `word`'s brace lists: `{a,b}/x` is `a/x` and `b/x`."""
+    m = re.search(r"(?<!\$)\{([^{}]*,[^{}]*)\}", word)
+    if not m:
+        return [word]
+    return [w for item in m[1].split(",") for w in braced(word[: m.start()] + item + word[m.end() :])]
 
 
 def same(a: Path, b: Path) -> bool:

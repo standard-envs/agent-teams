@@ -481,6 +481,7 @@ def ready_github(
     merges_into: str = "main",
     contexts: list | None = None,
     decision: str | None = None,
+    main_suites: list | None = None,
 ) -> list:
     """Serve READY_QUERY the way GitHub does, two of each list (threads, reviews, comments, check
     suites) a page, each paged by its own cursor, and the suites of an older commit from `past`
@@ -522,7 +523,7 @@ def ready_github(
         }
         base = {
             "name": "main",
-            "target": {"oid": "def", "statusCheckRollup": {"state": main}},
+            "target": {"oid": "def", "statusCheckRollup": {"state": main}, "checkSuites": {"nodes": main_suites or []}},
         }
         return {"data": {"repository": {"nameWithOwner": "O/R", "defaultBranchRef": base, "pullRequest": pr}}}  # fmt: skip
 
@@ -639,6 +640,51 @@ def test_ready_reads_every_thread_page_and_says_what_is_not_ready(
     ready_github(monkeypatch, [True] * 5, "SUCCESS", "SUCCESS")
     assert b(run, "ready", "7") == 0
     assert "PR 7 is ready at abc123" in capsys.readouterr().out
+
+
+def test_ready_names_the_wake_for_each_run_a_pending_main_waits_on(run, monkeypatch, capsys):
+    going, ended, app = (
+        {"status": status, "workflowRun": number and {"databaseId": number}}
+        for status, number in (("IN_PROGRESS", 101), ("COMPLETED", 102), ("QUEUED", None))
+    )
+    ready_github(monkeypatch, [True], "SUCCESS", "PENDING", main_suites=[ended, going, going, app])
+    assert b(run, "ready", "7") == 1
+    out, err = capsys.readouterr()
+    assert [line.strip() for line in out.splitlines() if "team wake" in line] == ["wait for it: team wake 101 --repo o/r"]
+    assert "main is pending" in err
+    ready_github(monkeypatch, [True], "SUCCESS", "SUCCESS", main_suites=[ended, going])
+    assert b(run, "ready", "7") == 0
+    assert "team wake" not in capsys.readouterr().out
+    query = board.READY_QUERY
+    assert query.count("{") == query.count("}") and "status workflowRun { databaseId }" in query
+
+
+@pytest.mark.parametrize("words", [
+    "--run RUN --seat agent2 ran T1 LINE", "--seat=agent2 --run=RUN ran T1 LINE", "ran --run RUN --seat agent2 T1 LINE",
+    "ran --seat=agent2 --run=RUN T1 LINE", "ran T1 LINE --run RUN --seat agent2", "ran T1 LINE --seat agent2 --run RUN",
+    "ran T1 LINE --run=RUN --seat=agent2", "ran T1 LINE --seat=agent2 --run RUN", "--seat agent2 ran T1 LINE --run RUN",
+    "--run RUN ran T1 LINE --seat agent2", "ran --run RUN T1 LINE --seat agent2", "ran T1 --seat agent2 LINE --run RUN",
+    "ran T1 --run RUN --seat=agent2 LINE", "--seat agent1 --run OTHER ran T1 LINE --run RUN --seat agent2",
+])  # fmt: skip
+def test_ran_takes_the_boards_flags_in_any_order_round_a_quoted_line(run, monkeypatch, tmp_path, words):
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.setenv("TEAM_RUN", str(other))  # a named run wins over the tab's own
+    b(run, "add", "work", "--worktree", str(run), "--seat", "orchestrator")
+    put = {"RUN": str(run), "OTHER": str(other), "LINE": "test -d . && true", "--run=RUN": f"--run={run}"}
+    assert board.main([put.get(w, w) for w in words.split()]) == 0
+    ran = tickets(run)["T1"]["ran"]
+    assert (ran["text"], ran["by"]) == ("ran `test -d . && true`: exit 0", "agent2")
+    assert board.read_events(other)[0] == []
+
+
+def test_ran_leaves_an_unquoted_command_its_own_options(run, tmp_path):
+    b(run, "add", "work", "--worktree", str(run), "--seat", "orchestrator")
+    for said in (["true", "--seat", "x"], ["true", "--run"], ["true", "--run", "src/a b", "--seat=y"], ["true", "a b", "--run", "z"]):
+        assert b(run, "--seat", "agent2", "ran", "T1", *said) == 0
+        ran = tickets(run)["T1"]["ran"]
+        assert (ran["text"], ran["by"]) == (f"ran `{shlex.join(said)}`: exit 0", "agent2")
+    assert b(run, "--seat", "agent2", "ran", "T1", "true && true", "--run", str(tmp_path / "none")) == 2  # no such run
 
 
 LINK = {"author": {"login": "tracker", "__typename": "Bot"}, "body": "Linked to ENG-1"}

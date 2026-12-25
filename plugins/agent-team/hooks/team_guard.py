@@ -16,10 +16,11 @@ There it refuses:
     audit since, and the same merge through `gh api` (a PUT on repos/OWNER/NAME/pulls/N/merge); a merge
     through `gh api graphql`, which names no PR this check can read;
   - deleting a folder that is not in a git worktree or the seat's scratch root (`<run>/scratch/<seat>/`),
-    a main checkout's included, or one only a variable names; a forced push to main or master, or deleting it; writing over a disk; reading a private key;
+    a main checkout's included, or one named by a variable this check cannot read; a forced push to main or master, or deleting it; writing over a disk; reading a private key;
   - searching the home folder, one above it or one right in it that is no repo, and, with `grep -r` or
     `find`, a checkout that has worktrees in it: every copy of every file is read, and the machine crawls;
-  - `board` or `team` run through a shell variable, which this check cannot read, and a shell write to
+  - `board` or `team` run through a shell variable this check cannot read (it reads one that the command's
+    opening lines set to a literal: shell_commands.settled), and a shell write to
     logbook.md, whose lines `team log` writes;
   - in the orchestrator's seat, a whole diff: `gh pr diff`, `git diff` or `git show` of a commit,
     unless it carries --stat, --shortstat, --numstat, --name-only, --name-status, --quiet, -s or
@@ -224,11 +225,15 @@ def deleted(w: list[str]) -> list[str]:
 
 
 def in_worktree(path: Path) -> bool:
-    """Whether `path` is a git worktree or something in one. A main checkout is none: its `.git` is a folder."""
+    """Whether `path` is a git worktree or something in one, or something in a clone inside one (never
+    the clone itself or its `.git`). A main checkout is none: its `.git` is a folder."""
     real = path.parent.resolve() / path.name
     marks = (p / ".git" for p in (real, *real.parents))
     mark = next((m for m in marks if m.exists()), None)
-    return mark is not None and mark.is_file() and real != mark
+    if mark is None or real == mark:
+        return False
+    clone = mark.parent
+    return mark.is_file() or (clone in real.parents and mark not in real.parents and in_worktree(clone.parent))
 
 
 def scratch_root() -> Path:
@@ -331,8 +336,7 @@ def never(text: str, cwd: str) -> str | None:
             if not in_worktree(path) and not in_scratch(path):
                 return (
                     f"deleting {path} is refused in a team run: a seat deletes folders only in a git worktree"
-                    f" or its scratch root {scratch_root()}. Put scratch output there next time; ask the"
-                    " orchestrator to remove this one."
+                    f" or its scratch root {scratch_root()}. Put scratch output there next time"
                 )
         for path in searched(w, at):
             if too_wide(path, False):
@@ -366,8 +370,8 @@ def never(text: str, cwd: str) -> str | None:
 
 def bypassed(text: str) -> str | None:
     """Why a command line goes around the team's own CLIs; None when it does not. This guard reads a
-    command by its name, so `board` or `team` held in a variable is not seen, and the logbook is
-    written only by `team log`."""
+    command by its name, so it does not see `board` or `team` held in a variable it cannot read, and
+    the logbook is written only by `team log`."""
     values: dict[str, str] = {}  # what each variable holds so far, in the order the commands run
     for w, _ in followed(text, (), count(), values):  # one at a time; past `env "$B"`, into `bash -c`
         run = w[:2] if Path(w[0]).name.startswith("python") else w[:1]  # or python3 $B
@@ -481,7 +485,7 @@ def held(run: Path, seat: str, session: str) -> str | None:
     broke = None
     if left:
         broke = (
-            f"read these in full, one literal path per read (your read tool, cat, or a for loop over literal paths), "
+            f"read these in full (your read tool, cat, or a for loop over literal paths), "
             f"then carry on: {files}"
         )
     try:
@@ -621,7 +625,8 @@ def main() -> int:
         why = f"searching all of {path} is refused in a team run. Search your worktree" if too_wide(path, False) else None
         why = f"opening {path} is refused in a team run" if secret(path) else why
     if why:
-        return calls.deny(call, f"{why}. If the work needs it, ask {board.human.name()}.")
+        chief = os.environ.get("TEAM_SEAT", "orchestrator") == "orchestrator"
+        return calls.deny(call, f"{why}. If the work needs it, ask {board.human.name() if chief else 'the orchestrator'}.")
     why = bypassed(text) or orchestrator_reads(text)
     if why:
         return calls.deny(call, why)

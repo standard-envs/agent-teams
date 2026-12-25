@@ -152,8 +152,8 @@ is not running, the run belongs to another machine) the board falls back to agen
 so. $BOARD_LIVE=0 switches the check off.
 
 watch keeps that current between changes: every --every seconds (default 10) it reads the tabs
-again and, when they changed, rewrites agents.json for a cmux run (new tabs added with the model
-the run's lineup gives that tab name or model name, closed tabs removed, moved surfaces updated;
+again and, when they changed, rewrites agents.json for a cmux run (new tabs under a plain name added
+with the model the run's lineup gives that tab name or model name, closed tabs removed, moved surfaces updated;
 the old file is kept as agents.<utc>.json; a Postgres run's roster is its seats rows, which keep
 their history themselves) and rebuilds the views. One watcher per run; a second
 one exits. It stops when the run folder is gone, or when its own workspace is not open and another
@@ -287,6 +287,7 @@ F_ROUNDS = 5  # a PR's review rounds that alone make its grade an F (score)
 CAUSES = ("fix", "spec", "rebase", "note", "repeat")  # why a review round; only fix costs
 RUNGS = ("LOW", "MEDIUM", "HIGH", "XHIGH")  # lowest first
 TOP_EFFORTS = ("xhigh", "max")  # a seat launched at one of these may sit on XHIGH
+IDLE = "most seats are free and no ticket is ready"  # how that alert opens; the stop hook knows it by this
 FINDINGS_STOP = 2  # findings of one defect class that stop the patching until a redesign ruling
 # The judged deductions a chief records with `grade --deduct`, as the run's report-cards.md lists
 # them: points off that ticket's grade for the seat named, or None for an automatic F.
@@ -975,6 +976,8 @@ def sync_roster(run: Path, tabs: dict[str, str]) -> list[str]:
             changed.append(f"{title}: tab closed, left the roster")
     for title, surface in tabs.items():
         if title in title_of.values() or title in renamed.values():
+            continue
+        if not SEAT_NAME.match(title):  # a plain shell's `user@host:path`: no seat
             continue
         role = "orchestrator" if title == "orchestrator" else "agent"
         agents[title] = {
@@ -2750,7 +2753,8 @@ READY_QUERY = (  # one line: gh passes it as a field
     "query($owner: String!, $name: String!, $number: Int!, $threads: String, $reviews: String,"
     " $comments: String, $suites: String, $contexts: String) {"
     " repository(owner: $owner, name: $name) { nameWithOwner"
-    " defaultBranchRef { name target { ... on Commit { oid statusCheckRollup { state } } } }"
+    " defaultBranchRef { name target { ... on Commit { oid statusCheckRollup { state }"
+    " checkSuites(first: 100) { nodes { status workflowRun { databaseId } } } } } }"
     " pullRequest(number: $number) { number state headRefOid baseRefName mergeable reviewDecision"
     " commits(last: 1) { nodes { commit { oid statusCheckRollup { state"
     " contexts(first: 100, after: $contexts) { nodes { __typename"
@@ -3215,6 +3219,11 @@ def cmd_ready(run: Path, args: argparse.Namespace) -> int:
     print(f"  merges into {base_ref}: {merges.lower()}")
     print(f"  checks at the head: {checks.lower()}")
     print(f"  {base.get('name') or 'default branch'}: {main_state.lower()}")
+    if main_state == "PENDING":
+        suites = ((base.get("target") or {}).get("checkSuites") or {}).get("nodes") or []
+        going = [(s.get("workflowRun") or {}).get("databaseId") for s in suites if s.get("status") != "COMPLETED"]
+        for number in dict.fromkeys(filter(None, going)):
+            print(f"  wait for it: team wake {number} --repo {here}")
     if t:
         print(f"  ticket {t['id']}: {plural(len(t['findings']), 'finding')} since the last redesign")
         if t["ran"]:
@@ -3846,7 +3855,8 @@ def pr_text(p: dict[str, Any]) -> str:
 def alerts(v: dict[str, Any]) -> list[tuple[str, str, str | None]]:
     """What needs someone now, worst first, as (kind, sentence, since when): a default branch that
     fails its checks, held seats, mistakes on tickets not done yet, questions for the person, PRs
-    nobody is on, PRs past F_ROUNDS, tickets in review with no PR, and free seats beside ready work."""
+    nobody is on, PRs past F_ROUNDS, tickets in review with no PR, and free seats beside ready work, or
+    most of them free beside none."""
     out: list[tuple[str, str, str | None]] = [("trunk", str(e["text"]), e["ts"]) for e in v["broken"]]
     for seat, rules in v["holds"].items():
         for e in rules.values():
@@ -3876,9 +3886,27 @@ def alerts(v: dict[str, Any]) -> list[tuple[str, str, str | None]]:
     bare = [t["id"] for t in v["cols"]["review"] if not t["pr"]]
     if bare:
         out.append(("pr", f"in review with no PR: {', '.join(bare)}", None))
-    free = [s["seat"] for s in v["seats"] if not s["now"] and s["live"] and s["seat"] not in (*chiefs(), "board")]
+    # a tab with no seat's name (a shell's `user@host:path`) is no seat
+    seats = [s for s in v["seats"] if s["live"] and SEAT_NAME.match(s["seat"]) and s["seat"] not in (*chiefs(), "board")]
+    free = [s["seat"] for s in seats if not s["now"]]
     if free and v["cols"]["ready"]:
         out.append(("free", f"{', '.join(free)} free, {plural(len(v['cols']['ready']), 'ticket')} ready", None))
+    elif free and v["tickets"] and 2 * len(free) >= len(seats):  # its text up to the colon changes only with a done ticket
+        over = [f"{tid} (its wait on {', '.join(ids)} is over)" for tid, ids in waits_over(v).items()]
+        text = f"{IDLE} ({len(v['cols']['done'])} done so far)"
+        out.append(("free", f"{text}: {', '.join(over)}" if over else text, None))
+    return out
+
+
+def waits_over(v: dict[str, Any]) -> dict[str, list[str]]:
+    """Each blocked ticket whose last block line names other tickets of the board, all of them done now."""
+    said = {str(e["id"]): str(e.get("text") or "") for e in v["events"] if e["op"] == "block"}
+    out = {}
+    for t in v["cols"]["blocked"]:
+        words = {w.strip(".-") for w in re.findall(r"[\w.-]+", said.get(t["id"], ""))}
+        named = [tid for tid in v["tickets"] if tid in words and tid != t["id"]]
+        if named and all(v["tickets"][n]["state"] == "done" for n in named):
+            out[t["id"]] = named
     return out
 
 
@@ -4982,8 +5010,24 @@ HANDLERS = {
 }
 
 
+def own_flags(args: argparse.Namespace) -> None:
+    """Take the board's own --run and --seat out of `ran`'s command when all else in it is one quoted
+    shell line. An unquoted command keeps every option: `vitest --run` is its own."""
+    p = argparse.ArgumentParser(add_help=False, allow_abbrev=False, exit_on_error=False)
+    p.add_argument("--run", default=args.run)
+    p.add_argument("--seat", default=args.seat)
+    try:
+        own, rest = p.parse_known_args(args.command)
+    except argparse.ArgumentError:  # one with no value: the command's
+        return
+    if len(rest) == 1 and len(rest[0].split()) > 1:
+        args.run, args.seat, args.command = own.run, own.seat, rest
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.cmd == "ran":
+        own_flags(args)
     run_s = args.run or os.environ.get("TEAM_RUN")
     run = Path(run_s).expanduser().resolve() if run_s else None
     try:

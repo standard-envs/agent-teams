@@ -246,6 +246,41 @@ def test_the_orchestrator_is_kept_going_once_while_seats_are_free_beside_ready_t
     assert kept() == ""  # no free seat
 
 
+def test_the_orchestrator_is_kept_going_once_while_most_seats_are_free_and_nothing_is_ready(run, monkeypatch, capsys):
+    monkeypatch.setattr(team_stop, "check", lambda r, seat, call: None)
+    tabs = {"orchestrator": "s:1", "board": "s:2", "agent1": "s:3", "agent2": "s:4", "agent3": "s:5", "sam@vm:/srv/x": "s:6"}
+    monkeypatch.setattr(board, "live_tabs", lambda r: tabs)
+
+    def kept() -> str:
+        capsys.readouterr()
+        assert stop(run, monkeypatch, "orchestrator") == 0
+        out = capsys.readouterr().out
+        return json.loads(out)["reason"] if out else ""
+
+    for n in range(1, 7):
+        b(run, "add", f"work {n}", "--class", "build", *ORCH)
+    b(run, "block", "T4", "after T1.", *ORCH)
+    b(run, "block", "T5", "waits on T1 and T2", *ORCH)
+    b(run, "block", "T6", "T10 is another board's; the vendor answers in 1 week", *ORCH)
+    b(run, "block", "T3", "a person's word", *ORCH)
+    b(run, "take", "T1", "--seat", "agent1")
+    b(run, "take", "T2", "--seat", "agent2")
+    assert kept() == ""  # one of three free
+    b(run, "done", "T1", *ORCH)
+    reason = kept()
+    assert "most seats are free and no ticket is ready (1 done so far): T4 (its wait on T1 is over). Reopen" in reason
+    assert "the project's next ticket" in reason and "team assign" not in reason and "sam@vm" not in reason
+    assert kept() == ""  # the same list
+    b(run, "note", "T4", "still here", *ORCH)
+    assert kept() == ""
+    b(run, "done", "T2", *ORCH)
+    assert "(2 done so far): T4 (its wait on T1 is over), T5 (its wait on T1, T2 is over). Reopen" in kept()
+    b(run, "done", "T5", *ORCH)
+    hold = board.event("orchestrator", "hold", board.NO_TICKET, rule="stop", for_seat="orchestrator", text="wait")
+    board.change(run, lambda _: [hold])
+    assert kept() == ""  # held
+
+
 def test_the_free_seats_line_names_every_ready_ticket(run, monkeypatch, capsys):
     monkeypatch.setattr(team_stop, "check", lambda r, seat, call: None)
     monkeypatch.setattr(board, "live_tabs", lambda r: {"orchestrator": "surface:1", "agent1": "surface:2"})

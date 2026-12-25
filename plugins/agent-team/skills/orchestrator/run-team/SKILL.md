@@ -9,7 +9,7 @@ description: "[Mac] Use when orchestrating a team of coding agents in cmux surfa
 
 You are the orchestrator. Seats are other agent sessions in cmux surfaces of one workspace on this Mac, each titled by its seat (`agent1` to `agent12` when `orchestra.py` started them, or `opus1`, `sonnet2`, `codex1` in a workspace made by hand). You hand one spec to one seat, approve its plan and its diff at two stops, and let CI and the review bots decide each PR. The user watches every seat and the files in the run folder. This is the second half of a team run; the first half is the `plan-epic` skill.
 
-`board` and `team` are `<plugin>/bin/board` and `<plugin>/bin/team`: run them by name in a tab `orchestra.py` started (they are on PATH there), by full path elsewhere, and never from a variable. Outside such a tab (no `TEAM_RUN`), add `--run RUN_DIR`.
+`board` and `team` are `<plugin>/bin/board` and `<plugin>/bin/team`: run them by name in a tab `orchestra.py` started (they are on PATH there), by full path elsewhere, and never from a variable set anywhere but the command's first line. Outside such a tab (no `TEAM_RUN`), add `--run RUN_DIR`.
 
 ## The run folder
 
